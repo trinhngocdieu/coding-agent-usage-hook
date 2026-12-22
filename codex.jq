@@ -68,7 +68,10 @@ def spend($label; $suffix):
   (if $unit=="usd" then 1 else
     (try ($ENV.CODEX_USD_PER_CREDIT|tonumber|select(isfinite and . > 0)) catch null) // null end) as $rate |
   def compact: if . >= 1000 then tok elif . >= 1 then round|tostring else fixed(2) end;
-  (if $rate then
+  (if $ARGS.named.mode=="footer" then
+     if $rate then "left ($\($left*$rate|fixed(2)) / $\($cap*$rate|fixed(2)|rtrimstr(".00")))"
+     else "left (\($left|compact) / \($cap|compact) cr)" end
+   elif $rate then
      (if $unit=="usd" then "" else "≈" end) + "$\($left*$rate|compact)/$\($cap*$rate|compact)"
    else "\($left|compact)/\($cap|compact) cr" end) as $amount |
   "💰 \($label) \(100*$left/$cap|bar) \($amount)\($suffix)";

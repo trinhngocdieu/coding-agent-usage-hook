@@ -127,12 +127,22 @@ jq -se '
   length==4 and .[0].result.capabilities.resources=={} and
   .[1].result.tools[0]._meta["openai/ui"].entrypoints==[{type:"statusline",resourceUri:"ui://turn-usage/footer"}] and
   (.[2]|tree|.props.wrap=="wrap" and .props.rowGap==0) and
-  (.[2]|tree|visible|contains("Turn 1k tok") and contains("89% left") and contains("80% $80/$100")) and
+  (.[2]|tree|visible|contains("Turn 1k tok") and contains("89% left") and contains("80% left ($80.00 / $100)")) and
   (.[3]|tree|visible|contains("Session 3k tok") and (contains("Turn 1k")|not))
 ' "$HOME/responses" >/dev/null || fail "Footer discovery or thread isolation"
 [[ -z $(sh -c "$codex" <<<"$(jq '.session_id="beta"' <<<"$payload")") ]] || fail "CLI Stop duplicated"
 contains "$(invoke "$codex" "$payload")" "Session 2k"
 echo 1000000000 > "$folder/footer-beta"
+(
+  mv "$folder/budget.json" "$folder/manual-backup"
+  echo '{"limit":12500,"used":773.75,"unit":"credit","resetsAt":4102444800}' > "$folder/detected.json"
+  echo 0.04 > "$folder/usd-per-credit"
+  read_footer gamma 3000 | bash "$folder/codex-footer.sh" |
+    jq -e '.result.contents[0].text | fromjson | .children[-1].children |
+      .[1]=="💰 Budget " and .[-2].children[0]=="94%" and .[-1]==" left ($469.05 / $500)*"' >/dev/null
+  mv "$folder/manual-backup" "$folder/budget.json"
+)
+
 contains "$(invoke "$codex" "$(jq '.session_id="beta"' <<<"$payload")")" "Session 2k"
 
 export COLUMNS=210 USAGE_BAR_STYLE=plain

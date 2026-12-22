@@ -77,8 +77,8 @@ echo '{"id":1,"result":{"rateLimits":{"individualLimit":{"limit":"100","used":"3
     transcript.write_text("".join(json.dumps(e) + "\n" for e in events))
     msg = invoke(hooks, payload)
     assert msg.splitlines() == [
-        "🔹 Turn 1k tok  ·  Session 2k tok",
-        "📊 Context 🟩🟩🟩🟩🟩🟩🟩🟩🟩⬜ 87% left",
+        "🪙 Turn 1k tok  ·  Session 2k tok",
+        "🪟 Context 🟩⬜⬜⬜⬜⬜⬜⬜⬜⬜ 13% used",
         "💰 Budget  🟩🟩🟩🟩🟩🟩🟩🟩⬜⬜ 80% left (≈$80.00)",
     ], msg
     limits = events[5]["payload"]["rate_limits"]
@@ -87,18 +87,18 @@ echo '{"id":1,"result":{"rateLimits":{"individualLimit":{"limit":"100","used":"3
     transcript.write_text("".join(json.dumps(e) + "\n" for e in events))
     msg = invoke(hooks, payload)
     assert "5h      🟩🟩🟩🟩🟩🟩🟩⬜⬜⬜ 70%" in msg and "92%" not in msg and "80% left (≈$80.00)" in msg, msg
-    for percent, color in [(19, "🟥"), (20, "🟨"), (49, "🟨"), (50, "🟩")]:
-        events[5]["payload"]["info"]["last_token_usage"]["total_tokens"] = 100 - percent
+    for percent, color in [(81, "🟥"), (80, "🟨"), (51, "🟨"), (50, "🟩")]:
+        events[5]["payload"]["info"]["last_token_usage"]["total_tokens"] = percent
         transcript.write_text("".join(json.dumps(e) + "\n" for e in events))
         row = invoke(hooks, payload).splitlines()[1]
-        assert row == f"📊 Context {color * round(percent / 10)}{'⬜' * (10 - round(percent / 10))} {percent}% left", row
+        assert row == f"🪟 Context {color * round(percent / 10)}{'⬜' * (10 - round(percent / 10))} {percent}% used", row
     assert "unavailable" in invoke(hooks, {})
 
     for i in (0, 1, 2):
         data = {"session_id": "demo", "private": "omit", "cost": {"total_cost_usd": i/10},
                 "context_window": {"total_input_tokens": i*100, "total_output_tokens": i*10,
                                    "used_percentage": 25}}
-        assert "Context 75% left" in invoke(settings, data, True)
+        assert "Context 25% used" in invoke(settings, data, True)
         if i:
             msg = invoke(settings, {"session_id": "demo"})
             assert "Turn 110 tok (≈$0.100)" in msg, msg
@@ -109,15 +109,15 @@ echo '{"id":1,"result":{"rateLimits":{"individualLimit":{"limit":"100","used":"3
     monthly = invoke(settings, data)
     assert monthly.splitlines() == [
         "",  # Claude prints "Stop says:" before the message.
-        "🔹 Turn 0 tok (≈$0.000)  ·  Session 220 tok (≈$0.200)",
-        "📊 Context 🟩🟩🟩🟩🟩🟩🟩🟩⬜⬜ 75% left",
+        "🪙 Turn 0 tok (≈$0.000)  ·  Session 220 tok (≈$0.200)",
+        "🪟 Context 🟩🟩🟩⬜⬜⬜⬜⬜⬜⬜ 25% used",
         "💰 Budget  🟩🟩🟩🟩🟩🟩🟩🟩⬜⬜ 75% left (≈$75.00)",
     ], monthly
     data["context_window"]["used_percentage"] = 85
     data["rate_limits"]["spend_limit"]["used_usd"] = 73
     invoke(settings, data, True)
     low = invoke(settings, data)
-    assert "🟥🟥⬜⬜⬜⬜⬜⬜⬜⬜ 15%" in low and "🟨🟨🟨⬜⬜⬜⬜⬜⬜⬜ 27%" in low, low
+    assert "🟥🟥🟥🟥🟥🟥🟥🟥🟥⬜ 85% used" in low and "🟨🟨🟨⬜⬜⬜⬜⬜⬜⬜ 27%" in low, low
     data["rate_limits"]["spend_limit"]["period"] = "weekly"
     invoke(settings, data, True)
     assert "Budget" not in invoke(settings, data)

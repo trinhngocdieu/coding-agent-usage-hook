@@ -57,15 +57,17 @@ credits_part() {
 bar_style="${USAGE_BAR_STYLE:-emoji}"
 blocks() {
   local p=$1 filled i on="■" off="□" full="" empty="" tint="" dim="" reset=""
+  local remaining=$p
+  [ "$2" = used ] && remaining=$((100 - p))
   filled=$(( (p + 5) / 10 ))
   [ "$p" -gt 0 ] && [ "$filled" -eq 0 ] && filled=1
   [ "$p" -lt 100 ] && [ "$filled" -ge 10 ] && filled=9
 
   if [ "$bar_style" = "emoji" ]; then
     off="⬜"
-    if [ "$p" -ge 50 ]; then on="🟩"; elif [ "$p" -ge 20 ]; then on="🟨"; else on="🟥"; fi
+    if [ "$remaining" -ge 50 ]; then on="🟩"; elif [ "$remaining" -ge 20 ]; then on="🟨"; else on="🟥"; fi
   elif [ "$bar_style" = "color" ]; then
-    if [ "$p" -ge 50 ]; then tint=$'\033[32m'; elif [ "$p" -ge 20 ]; then tint=$'\033[33m'; else tint=$'\033[31m'; fi
+    if [ "$remaining" -ge 50 ]; then tint=$'\033[32m'; elif [ "$remaining" -ge 20 ]; then tint=$'\033[33m'; else tint=$'\033[31m'; fi
     dim=$'\033[2m'; reset=$'\033[0m'
   fi
 
@@ -111,12 +113,13 @@ sid="${sid//[^A-Za-z0-9_-]/}"
 cache="$cache_dir/$sid.json"
 baseline="$cache_dir/$sid.turn" # session totals at the end of the previous turn
 
-# Prints: ctx_left  five_left  five_reset  ("-" = unknown)
+# Prints: ctx_used  five_left  five_reset  ("-" = unknown)
 extract() {
   jq -r '
     def left(u): if u == null then null else ([0, 100 - u] | max) end;
     [
-      (.context_window.remaining_percentage // left(.context_window.used_percentage)),
+      ((.context_window.used_percentage // left(.context_window.remaining_percentage))
+       | if type == "number" then ([0, ., 100] | sort | .[1]) else null end),
       left(.rate_limits.five_hour.used_percentage),
       .rate_limits.five_hour.resets_at
     ]
@@ -177,7 +180,7 @@ if [ "$mode" = "statusline" ]; then
   [ -f "$baseline" ] || stats <<<"$input" >"$baseline"
   IFS=$'\t' read -r ctx five _ <<<"$(extract <<<"$input")"
   parts=()
-  known "$ctx" && parts+=("📊 Context ${ctx}% left")
+  known "$ctx" && parts+=("🪟 Context ${ctx}% used")
   known "$five" && parts+=("⏱️ ${five}% left")
   [ "${#parts[@]}" -gt 0 ] && printf '%s\n' "$(join '  ·  ' "${parts[@]}")"
   exit 0
@@ -198,7 +201,7 @@ fi
 
 context=""
 if known "$ctx"; then
-  context="📊 Context $(blocks "$ctx") left"
+  context="🪟 Context $(blocks "$ctx" used) used"
 else
   # No saved numbers yet: estimate context in use from the transcript.
   tp="$(jq -r '.transcript_path // empty' <<<"$input" 2>/dev/null)"
@@ -208,7 +211,7 @@ else
       | last | .message.usage
       | ((.input_tokens // 0) + (.cache_read_input_tokens // 0) + (.cache_creation_input_tokens // 0))
       | (. / 1000 | floor)' 2>/dev/null)"
-    known "$used" && [ "$used" != "null" ] && context="📊 Context used ~${used}k tok"
+    known "$used" && [ "$used" != "null" ] && context="🪟 Context used ~${used}k tok"
   fi
 fi
 parts=()
@@ -224,7 +227,7 @@ if known "$cost" || known "$tin"; then
   printf '%s\t%s\t%s\n' "$cost" "$tin" "$tout" >"$baseline"
 fi
 lines=()
-[ "${#parts[@]}" -gt 0 ] && lines+=("🔹 $(join '  ·  ' "${parts[@]}")")
+[ "${#parts[@]}" -gt 0 ] && lines+=("🪙 $(join '  ·  ' "${parts[@]}")")
 [ -n "$context" ] && lines+=("$context")
 known "$five" && lines+=("📊 $(printf '%-7s' 5h) $(blocks "$five") left$(reset_at "$five_reset" '%H:%M')")
 cr="$(credits_line)"

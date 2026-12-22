@@ -114,23 +114,23 @@ def spend_line(cap, snapshot=False):
     return f"💰 {'Limit':<7} {percent_bar(100 * (remaining / limit))} left ({amount}){suffix}"
 
 
-def percent_bar(value):
+def percent_bar(value, *, used=False):
     percent = max(0, min(100, round(value)))
     filled = (percent + 5) // 10
     if 0 < percent < 100:
         filled = max(1, min(9, filled))
-    color = "🟩" if percent >= 50 else "🟨" if percent >= 20 else "🟥"
+    remaining = 100 - percent if used else percent
+    color = "🟩" if remaining >= 50 else "🟨" if remaining >= 20 else "🟥"
     return f"{color * filled}{'⬜' * (10 - filled)} {percent}%"
 
 
 def report(info, limits, token_rows):
-    lines = ["🔹 " + "  ·  ".join(token_rows)]
+    lines = ["🪙 " + "  ·  ".join(token_rows)]
     details = []
     capacity = info.get("model_context_window")
     used = (info.get("last_token_usage") or {}).get("total_tokens")
     if capacity and used is not None:
-        left = max(0, min(100, 100 * (1 - used / capacity)))
-        details.append(f"Context {percent_bar(left)}")
+        lines.append(f"🪟 Context {percent_bar(100 * used / capacity, used=True)} used")
 
     windows = [limits.get(key) or {} for key in ("primary", "secondary")]
     for window in windows:

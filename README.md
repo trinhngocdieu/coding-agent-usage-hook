@@ -1,16 +1,16 @@
 # Turn usage hooks
 
-See token counts and estimated USD costs after each turn in Codex or Claude Code. Both hooks show remaining context and any five-hour allowance with ten-cell bars. Bars are green at 50% remaining or above, yellow from 20% to 49%, and red below 20%. Monthly budget information appears separately.
+See token counts and estimated USD costs after each turn in Codex or Claude Code. Both hooks show context used and any five-hour allowance with ten-cell bars. Bars are green at 50% remaining or above, yellow from 20% to 49%, and red below 20%. Monthly budget information appears separately.
 
 ## Codex CLI
 
 ![Codex CLI showing turn and session token counts, 93% context remaining and a 94% monthly budget snapshot](docs/images/codex-cli.png)
 
-When pricing is available, the hook also shows estimated costs.
+The screenshot shows an earlier layout. The current context bar fills as you use the window. When pricing is available, the hook also shows estimated costs.
 
 ```text
-🔹 Turn 8.2k tok (≈$0.061)  ·  Session 42k tok (≈$0.284)
-📊 Context 🟩🟩🟩🟩🟩🟩🟩🟩⬜⬜ 81% left
+🪙 Turn 8.2k tok (≈$0.061)  ·  Session 42k tok (≈$0.284)
+🪟 Context 🟩🟩⬜⬜⬜⬜⬜⬜⬜⬜ 19% used
 💰 Budget  🟩🟩🟩🟩🟩🟩🟩🟩⬜⬜ 80% left (≈$80.00)
 ```
 
@@ -33,7 +33,7 @@ The installer copies scripts into `~/.codex/turn-usage/` and/or `~/.claude/turn-
 ## How to read the numbers
 
 - Codex reads the session transcript locally and subtracts cumulative token counters at turn boundaries. Cost uses the static rates in `codex.py`, including a 30-minute cache write assumption. Codex omits cost when pricing is unknown. Large transcripts can exceed the hook timeout.
-- Claude Code reports context **remaining** when available and takes differences between status line samples. A delayed refresh can shift usage to the next turn. The first sample sets the baseline.
+- Claude Code reports context **used** when available and takes differences between status line samples. A delayed refresh can shift usage to the next turn. The first sample sets the baseline.
 - Neither script makes network requests. Claude stores selected usage fields and baselines in a local cache keyed by session ID. Stop cleans up cache files older than seven days. With monthly tracking enabled, a local ledger records timestamps and cost deltas.
 - Estimates may differ from billing and exclude usage elsewhere. Check the provider's usage screen for actual charges.
 

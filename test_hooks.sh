@@ -89,6 +89,7 @@ for p in 0 1 19 20 49 50 99 100; do
 done
 contains "$(invoke "$codex" '{}')" unavailable
 
+export COLUMNS=210 USAGE_BAR_STYLE=plain
 for i in 0 1 2; do
   data=$(jq -nc --argjson i "$i" '{session_id:"demo",private:"omit",cost:{total_cost_usd:($i/10)},
     context_window:{total_input_tokens:($i*100),total_output_tokens:($i*10),used_percentage:25}}')
@@ -97,10 +98,10 @@ for i in 0 1 2; do
   if ((i>0)); then
     [[ -z $(sh -c "$claude" <<<"$data") ]] || fail "Duplicate CLI notice"
     [[ $(sh -c "$status" <<<"$data") == "$msg" ]] || fail "Turn lost on refresh"
-    contains "$msg" 'Turn 110 tok (≈$0.100)'
+    contains "$msg" 'Turn  110 tok (≈$0.100)'
   fi
 done
-contains "$msg" "Session 220 tok"
+contains "$msg" "Session  220 tok"
 cache="$HOME/.claude/turn-usage/cache"
 if grep -q omit "$cache/demo.json"; then fail "Private field cached"; fi
 sample() {
@@ -112,8 +113,22 @@ sample() {
 sample '.rate_limits.spend_limit={period:"monthly",used_usd:25,limit_usd:100}'
 contains "$msg" '75% left ($75.00 / $100)'
 sample '.context_window.used_percentage=85 | .rate_limits.spend_limit.used_usd=73'
-contains "$msg" '🟥🟥⬜⬜⬜⬜⬜⬜⬜⬜ 15%'
-contains "$msg" '🟨🟨🟨⬜⬜⬜⬜⬜⬜⬜ 27%'
+contains "$msg" '━━┄┄┄┄┄┄┄┄ 15%'
+contains "$msg" '━━━┄┄┄┄┄┄┄ 27%'
+[[ $msg != *$'\n'* ]] || fail "Wide terminal wrapped"
+colored=$(TERM=xterm-256color NO_COLOR= USAGE_BAR_STYLE=color sh -c "$status" <<<"$data")
+contains "$colored" $'\033[1;30;41m Context '
+contains "$colored" $'\033[1;30;43m Budget '
+for width in 40 60 80 100 120 155 210; do
+  result=$(COLUMNS=$width sh -c "$status" <<<"$data")
+  contains "$result" '15% left'
+  contains "$result" '27% left'
+  contains "$result" '$27.00'
+  contains "$result" '110'
+  contains "$result" '220'
+  jq -Rse --argjson width "$width" 'split("\n") | all(.[]; length <= ($width-4))' <<<"$result" >/dev/null ||
+    fail "Overflow at $width: $result"
+done
 sample '.rate_limits.spend_limit.period="weekly"'
 [[ $msg != *Budget* ]] || fail "Weekly limit shown as monthly"
 bash "$HOME/.claude/turn-usage/claude.sh" credits 20 100
@@ -138,6 +153,7 @@ for i in 1 2; do
   [[ -z $(sh -c "$claude" <<<"$data") ]] || fail "Duplicate CLI notice"
   [[ $(sh -c "$status" <<<"$data") == "$live" ]] || fail "Unstable budget"
 done
+unset USAGE_BAR_STYLE
 desktop=$(jq -nc --arg path "$log" '{session_id:"desktop", transcript_path:$path}')
 jq -nc '
   def prompt: {type:"user",message:{content:"hi"}};

@@ -6,7 +6,7 @@ See how many tokens you used after each turn in **Claude Code** or **Codex**. Th
 
 ## 👀 Example
 
-Claude Code CLI refreshes the full summary below the prompt as replies arrive. Claude Desktop shows a Stop notice when no status line is available. Codex shows the summary after each turn.
+Claude Code CLI refreshes a single status line as replies arrive. Narrow terminals use shorter meters and wrap whole sections. Claude Desktop shows a Stop notice when no status line is available. Codex shows the summary after each turn.
 
 <a href="docs/images/claude-code-example.png"><img src="docs/images/claude-code-example.png" width="680" alt="Claude Code CLI showing 18.2k tokens used, 95% context left and 28% budget left"></a>
 
@@ -84,7 +84,7 @@ This snapshot stays fixed until you edit it and expires next month. It takes pri
 - Claude Desktop can use local transcript records when the status line is unavailable. The hook counts repeated blocks from one request once and estimates context and cost when it has enough information. Transcript estimates do not change the manual budget ledger.
 - Codex compares cumulative token counts in the local transcript at turn boundaries. Large transcripts can exceed the hook timeout. Cost estimates use rates in `codex.jq` and assume 30-minute cache writes. Unknown prices are omitted.
 - Both hooks run locally without network requests. Claude caches usage and baselines by session ID. The Stop hook removes cache files older than seven days. Monthly tracking records timestamps and cost changes locally.
-- If Claude’s bars render poorly, set `USAGE_BAR_STYLE=plain` or `USAGE_BAR_STYLE=color` (ANSI) in the client environment.
+- For a monochrome Claude CLI status line, set `NO_COLOR=1` or `USAGE_BAR_STYLE=plain`. For Desktop, set `USAGE_BAR_STYLE=plain` or `USAGE_BAR_STYLE=color` (ANSI) in the client environment.
 
 </details>
 

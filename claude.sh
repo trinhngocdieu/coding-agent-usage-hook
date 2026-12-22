@@ -95,6 +95,10 @@ credits_line() {
     sub(/[.]00$/, "", cap)
     printf "%.2f\t%d\t%s\n", left, int(100 * left / l + 0.5), cap }')"
   [ -n "$cap" ] || return
+  if [ "$mode" = statusline ]; then
+    printf '%s %s %s' "$pct" "$left" "$cap"
+    return
+  fi
   printf '💰 %-7s %s left ($%s / $%s)' Budget "$(blocks "$pct")" "$left" "$cap"
 }
 
@@ -190,6 +194,88 @@ join() { # join <separator> <items...>
   printf '%s' "$out"
 }
 
+# Measure before adding ANSI styles. Claude reserves four columns for its UI.
+render_status() {
+  local width=${COLUMNS:-80} style=${USAGE_BAR_STYLE:-color}
+  [[ $width =~ ^[1-9][0-9]{0,4}$ ]] || width=80
+  [[ -z ${NO_COLOR:-} && ${TERM:-} != dumb ]] || style=plain
+  local suffix="" reset=""
+  if known "$ctx_tokens_left" && known "$capacity"; then
+    suffix="$(tok "$ctx_tokens_left") / $(tok "$capacity")"
+  fi
+  known "$five_reset" && reset="$(reset_at "$five_reset" '%H:%M')"
+  # All separators and bar cells are single-column, including in plain mode.
+  LC_ALL=C awk -v width="$width" -v style="$style" -v ctx="$ctx" -v detail="$suffix" \
+    -v five="$five" -v reset="$reset" -v budget="$1" '
+    function add(name, text, percent, color) {
+      label[++n]=name; value[n]=text; pct[n]=percent
+      hue[n]=color ? color : (percent>=50 ? 2 : percent>=20 ? 3 : 1)
+    }
+    function cells(text) {
+      gsub(/≈|→/, "x", text)
+      return length(text)
+    }
+    function format_segments(size, compact,   i, name, text, count, j, bar) {
+      total=0
+      for (i=1; i<=n; i++) {
+        name=label[i]; text=value[i]; bar=""
+        if (compact) {
+          if (name=="Context") name="Ctx"
+          if (name=="Session") name="Sess"
+          sub(/ tok/, "", text); gsub(/[()]/, "", text); gsub(/ \/ /, "/", text)
+        }
+        if (pct[i] != "-") {
+          count=int((pct[i]*size+50)/100)
+          if (pct[i]>0 && count==0) count=1
+          if (pct[i]<100 && count==size) count--
+          for (j=0; j<size; j++) bar=bar (j<count ? "━" : "┄")
+          if (text!="" && name!="5h") text=compact ? " " text : " (" text ")"
+          text=pct[i] "% left" text
+        }
+        chip[i]=compact ? name : " " name " "
+        body[i]=text; meter[i]=bar
+        span[i]=length(chip[i])+1+cells(text)+(size && bar!="" ? size+1 : 0)
+        total+=span[i]+(i>1 ? 3 : 0)
+      }
+    }
+    function paint(code, text) {
+      return style=="plain" ? text : esc code "m" text esc "0m"
+    }
+    function draw(   i, used, item) {
+      for (i=1; i<=n; i++) {
+        if (used && (i==break_at || used+3+span[i]>width)) {printf "\n"; used=0}
+        if (used) {printf "%s", paint("2"," │ "); used+=3}
+        item=paint("1;30;4" hue[i],chip[i]) " "
+        if (meter[i]!="") item=item paint("3" hue[i],meter[i]) " "
+        printf "%s%s", item, body[i]
+        used+=span[i]
+      }
+      if (n) printf "\n"
+    }
+    BEGIN {width-=4; esc=sprintf("%c[",27)}
+    NF {name=$1; sub(/^[^ ]+ /,""); add(name,$0,"-",name=="Turn" ? 6 : 5)}
+    END {
+      tokens=n
+      if (ctx!="-") add("Context",detail,ctx)
+      if (five!="-") add("5h",reset,five)
+      if (split(budget,b," ")==3) add("Budget","$" b[2] " / $" b[3],b[1])
+      format_segments(10,0)
+      if (total>width) format_segments(5,0)
+      if (total>width) format_segments(4,1)
+      if (total>width) format_segments(0,1)
+      # Once wrapping is necessary, group the two token counts together
+      # and restore meters if all remaining fields fit on the next row.
+      if (total>width && tokens && tokens<n) {
+        break_at=tokens+1
+        format_segments(5,1)
+        remaining=0
+        for (i=break_at; i<=n; i++) remaining+=span[i]+(i>break_at ? 3 : 0)
+        if (remaining>width) format_segments(0,1)
+      }
+      draw()
+    }' <<<"$(printf '%s\n' "${parts[@]}")"
+}
+
 if [ "$mode" = "statusline" ]; then
   jq -c '{
     cost: {total_cost_usd: .cost.total_cost_usd},
@@ -231,7 +317,7 @@ if [ "$mode" = stop ] && [ ! -s "$cache" ]; then
 fi
 
 context=""
-if known "$ctx"; then
+if [ "$mode" = stop ] && known "$ctx"; then
   context="🪟 Context $(blocks "$ctx") $(context_suffix)"
 fi
 parts=()
@@ -262,6 +348,10 @@ elif known "$cost" || known "$tin"; then
   parts+=("$(spend 'Session' "$cost" "$tin" "$tout")")
 fi
 if [ "$mode" = stop ] && [ -s "$cache" ]; then exit 0; fi
+if [ "$mode" = statusline ]; then
+  render_status "$(credits_line)"
+  exit 0
+fi
 lines=()
 [ "${#parts[@]}" -gt 0 ] && lines+=("🪙 $(join '  ·  ' "${parts[@]}")")
 [ -n "$context" ] && lines+=("$context")
@@ -271,8 +361,4 @@ cr="$(credits_line)"
 [ "${#lines[@]}" -gt 0 ] || exit 0
 msg="$(join $'\n' "${lines[@]}")"
 
-if [ "$mode" = statusline ]; then
-  printf '%s\n' "$msg"
-else
-  jq -cn --arg m "$msg" '{systemMessage: $m}'
-fi
+jq -cn --arg m "$msg" '{systemMessage: $m}'

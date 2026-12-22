@@ -9,7 +9,7 @@ from pathlib import Path
 
 with tempfile.TemporaryDirectory() as tmp:
     home = Path(tmp)
-    env = dict(os.environ, HOME=tmp, NO_COLOR="1", USAGE_BAR_STYLE="plain")
+    env = dict(os.environ, HOME=tmp, USAGE_BAR_STYLE="plain")
 
     def run(command, data=None, success=True):
         result = subprocess.run(command, env=env, input=json.dumps(data), text=True, capture_output=True)
@@ -19,6 +19,7 @@ with tempfile.TemporaryDirectory() as tmp:
     def read(path):
         return json.loads(path.read_text())
 
+    env.pop("NO_COLOR", None)
     install = ["python3", "install.py", "both"]
     settings = home / ".claude/settings.json"
     settings.parent.mkdir()
@@ -51,10 +52,18 @@ with tempfile.TemporaryDirectory() as tmp:
     transcript.write_text("".join(json.dumps(e) + "\n" for e in events))
     payload = {"transcript_path": str(transcript), "turn_id": "2"}
     msg = invoke(hooks, payload)
-    assert "Turn 1k tok ≈$0.010" in msg and "Session 2k" in msg and "Monthly" not in msg, msg
+    assert "Turn 1k tokens (≈$0.010)" in msg and "Session 2k" in msg and "Monthly" not in msg, msg
     (home / ".codex/turn-usage/budget.json").write_text(json.dumps({
         "month": date.today().strftime("%Y-%m"), "limit": 100, "spent": 20}))
-    assert "$80.00" in invoke(hooks, payload)
+    events[4]["payload"]["model"] = "unknown"
+    events[5]["payload"]["info"].update(model_context_window=100, last_token_usage={"total_tokens": 13})
+    transcript.write_text("".join(json.dumps(e) + "\n" for e in events))
+    msg = invoke(hooks, payload)
+    assert msg.splitlines() == [
+        "🔹 Turn 1k tokens  ·  Session 2k tokens",
+        "📊 Remaining   Context 87%",
+        "💰 Monthly snapshot  ·  80% left (≈$80.00)",
+    ], msg
     assert "unavailable" in invoke(hooks, {})
 
     for i in (0, 1, 2):

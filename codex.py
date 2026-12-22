@@ -1,4 +1,3 @@
-import os
 import sys
 import json
 from datetime import date
@@ -76,8 +75,8 @@ def usage(path, target):
             if active and (not target or active == target):
                 turn_seen = True
     return info, limits, [
-        token_row("🔹 Turn", turn_tokens, turn_cost, turn_seen),
-        token_row("📚 Session", session_tokens, session_cost, seen),
+        token_row("Turn", turn_tokens, turn_cost, turn_seen),
+        token_row("Session", session_tokens, session_cost, seen),
     ]
 
 
@@ -89,48 +88,41 @@ def token_row(label, tokens, cost, seen):
         if tokens >= divisor:
             count = f"{tokens / divisor:.1f}".rstrip("0").rstrip(".") + suffix
             break
-    estimate = "≈$—" if cost is None else f"≈${cost:.3f}"
-    return f"{label} {count} tok {estimate}"
+    estimate = "" if cost is None else f" (≈${cost:.3f})"
+    return f"{label} {count} tokens{estimate}"
 
 
 def report(info, limits, token_rows):
-    details = list(token_rows)
+    lines = ["🔹 " + "  ·  ".join(token_rows)]
+    details = []
     capacity = info.get("model_context_window")
     used = (info.get("last_token_usage") or {}).get("total_tokens")
     if capacity and used is not None:
         left = max(0, min(100, 100 * (1 - used / capacity)))
-        details.append(f"🪟 Context left {left:.0f}%")
+        details.append(f"Context {left:.0f}%")
 
     windows = [limits.get(key) or {} for key in ("primary", "secondary")]
     for minutes, label in ((300, "5h"), (10080, "Weekly")):
         for window in windows:
             if window.get("window_minutes") == minutes and window.get("used_percent") is not None:
                 left = max(0, min(100, 100 - window["used_percent"]))
-                details.append(f"{label} left {left:.0f}%")
+                details.append(f"{label} {left:.0f}%")
                 break
 
-    lines = [" | ".join(details)]
+    if details:
+        lines.append("📊 Remaining   " + "  ·  ".join(details))
     # Optional manual snapshot, valid only during the specified calendar month.
     try:
         budget = json.loads(Path(__file__).with_name("budget.json").read_text())
         monthly_cap = float(budget["limit"])
         spent = float(budget["spent"])
         if budget["month"] != date.today().strftime("%Y-%m") or not (0 <= spent < float("inf") and 0 < monthly_cap < float("inf")):
-            return lines[0]
+            return "\n".join(lines)
         remaining = max(0, monthly_cap - spent)
     except (ValueError, TypeError, KeyError, OSError, OverflowError):
-        return lines[0]
+        return "\n".join(lines)
     percent = max(0, min(100, round(100 * remaining / monthly_cap)))
-    filled = max(1, (percent + 10) // 20) if percent else 0
-    full = "■" * filled
-    empty = "□" * (5 - filled)
-    label = f"{percent}%"
-    if not os.environ.get("NO_COLOR"):
-        color = 32 if percent >= 50 else 33 if percent >= 20 else 31
-        full = f"\033[{color}m{full}\033[0m" if full else ""
-        empty = f"\033[2m{empty}\033[0m" if empty else ""
-        label = f"\033[{color}m{label}\033[0m"
-    lines.append(f"💰 Monthly left (snapshot) {full}{empty} {label}  ≈${remaining:.2f}")
+    lines.append(f"💰 Monthly snapshot  ·  {percent}% left (≈${remaining:.2f})")
     return "\n".join(lines)
 
 

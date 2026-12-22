@@ -1,12 +1,37 @@
-# Turn usage hooks
+# Coding Agent Usage Hook
 
 See token counts and estimated USD costs after each turn in Codex or Claude Code. Both hooks show how much context and budget remain. Each bar starts full and drains as you use it. Bars are green at 50% remaining or above, yellow from 20% to 49%, and red below 20%.
 
-## Codex CLI
+## Examples
 
-![Codex CLI showing turn and session token counts, 93% context remaining and a 94% monthly budget snapshot](docs/images/codex-cli.png)
+### Codex desktop
 
-The screenshot shows an earlier layout. Each pair shows the amount left and the total capacity. Context is measured in tokens. Budget is a monthly estimate. When pricing is available, the hook also shows estimated costs.
+The usage panel above the message box shows tokens for the latest turn and the full session, followed by remaining context and budget.
+
+![Codex desktop showing 18.4k tokens, 93% context left and 94% budget left](docs/images/codex-desktop.png)
+
+<details>
+<summary>Close-up of the blurred repository name in the desktop screenshot</summary>
+
+![Blurred repository label in the Codex desktop message box](docs/images/repo-detail.png)
+
+</details>
+
+### Codex CLI
+
+In the terminal, the summary appears below the response. The numbers in parentheses show the remaining amount and the total.
+
+![Codex CLI showing 18.2k tokens, 240.2k of 258.4k context tokens left and $469.05 of $500 left](docs/images/codex-cli.png)
+
+### Claude Code
+
+The first status line sample sets the baseline. In this example, the turn shows zero tokens and the yellow bar shows 28% of the budget left.
+
+![Claude Code showing the Stop hook summary with 100% context and $138.58 of $500 left](docs/images/claude-code.png)
+
+### Sample output with pricing
+
+When pricing is available, the hook also shows estimated costs.
 
 ```text
 🪙 Turn 8.2k tok (≈$0.061)  ·  Session 42k tok (≈$0.284)
@@ -19,8 +44,8 @@ The screenshot shows an earlier layout. Each pair shows the amount left and the 
 Use macOS or Linux with Git and Python 3.9+. Claude Code also needs Bash and jq (on macOS, `brew install jq`). Make sure your client can find these tools on PATH. These commands use the default client directories.
 
 ```sh
-git clone https://github.com/trinhngocdieu/turn-usage-hooks.git
-cd turn-usage-hooks
+git clone https://github.com/trinhngocdieu/coding-agent-usage-hook.git
+cd coding-agent-usage-hook
 python3 install.py both
 ```
 

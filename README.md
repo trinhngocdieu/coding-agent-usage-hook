@@ -15,26 +15,15 @@ This edited example shows a turn that used **18.2k tokens**, with **95% context*
 <a id="install"></a>
 ## 🚀 Install
 
-You’ll need macOS or Linux, Git and Python 3.9+. For Claude Code, also install Bash and `jq` (`brew install jq` on macOS). Make sure your client can find them on `PATH`.
+From the cloned repository, install the hooks for **Claude Code and Codex** with one command.
 
-1. **Download the hooks.**
+```bash
+bash install.sh
+```
 
-   ```sh
-   git clone https://github.com/trinhngocdieu/coding-agent-usage-hook.git
-   cd coding-agent-usage-hook
-   ```
+Restart your client, approve the hook if prompted and send a short message to see the summary.
 
-2. **Pick one install command.**
-
-   | Client | Command |
-   | --- | --- |
-   | Claude Code | `python3 install.py claude` |
-   | Codex | `python3 install.py codex` |
-   | Both | `python3 install.py both` |
-
-   Already using a custom Claude Code status line? The installer stops to protect it. See the setup notes below before switching.
-
-3. **Restart your client** and approve the hook if prompted. In Claude Code CLI, wait for the status line to refresh. Send a short prompt such as `hi` and look for the summary below the response.
+**Requirements** — macOS or Linux with Bash, Python 3.9+ and `jq` on your `PATH`. On macOS, you can install `jq` with `brew install jq`.
 
 <details>
 <summary>⚙️ Setup notes and backups</summary>
@@ -101,12 +90,12 @@ This snapshot stays fixed until you edit it and expires next month. It takes pri
 <a id="maintenance"></a>
 ## 🧰 Update or remove
 
-Run these commands from the cloned folder. Replace `both` with `claude` or `codex` for a single client.
+Run these commands from the cloned folder.
 
 | Task | Command |
 | --- | --- |
-| Update | `git pull --ff-only && python3 install.py both` |
-| Remove unchanged hook entries | `python3 install.py both --remove` |
+| Update | `git pull --ff-only && bash install.sh` |
+| Remove unchanged hook entries | `bash install.sh --remove` |
 | Test with synthetic data in a temporary home | `python3 test_hooks.py` |
 
 Restart your client after updating or removing hooks. Removal leaves scripts and local data in the two `turn-usage` directories. Delete them if you no longer need the data and restore any previous custom status line from your backup.

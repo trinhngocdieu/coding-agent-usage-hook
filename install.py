@@ -122,7 +122,7 @@ def configure(client, remove, detect=True):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("client", choices=["codex", "claude", "both"])
+    parser.add_argument("client", nargs="?", default="both", choices=["codex", "claude", "both"])
     parser.add_argument("--remove", action="store_true")
     parser.add_argument("--offline", action="store_true", help="Skip the Codex account lookup")
     args = parser.parse_args()

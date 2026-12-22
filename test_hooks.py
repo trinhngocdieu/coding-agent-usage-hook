@@ -20,7 +20,7 @@ with tempfile.TemporaryDirectory() as tmp:
         return json.loads(path.read_text())
 
     env.pop("USAGE_BAR_STYLE", None)
-    install = ["python3", "install.py", "both"]
+    install = ["bash", "install.sh"]
     settings = home / ".claude/settings.json"
     settings.parent.mkdir()
     settings.write_text('{"statusLine":{"command":"custom"}}')

@@ -15,15 +15,17 @@ Claude Code CLI shows a similar live status line. In the desktop apps, after-tur
 <a id="install"></a>
 ## 🚀 Install
 
-From the cloned repository, install the hooks for **Claude Code and Codex** with one command.
+Clone the repository and install the hooks for **Claude Code and Codex**.
 
 ```bash
+git clone https://github.com/trinhngocdieu/coding-agent-usage-hook.git
+cd coding-agent-usage-hook
 bash install.sh
 ```
 
 Restart your client, approve the hook if prompted and send a short message to see the summary.
 
-**Requirements** — macOS or Linux with Bash and either `jq` or a supported package manager to install it automatically.
+**Requirements** — macOS or Linux with Git, Bash, and either `jq` or a supported package manager to install it automatically.
 
 <details>
 <summary>⚙️ Setup notes and backups</summary>

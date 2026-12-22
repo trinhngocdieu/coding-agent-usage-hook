@@ -3,7 +3,7 @@
 See token counts and estimated USD costs after each turn in Codex or Claude Code. Context and plan limits appear when the client supplies them.
 
 ```text
-🔹 Turn 8.2k tokens (≈$0.061)  ·  Session 42k tokens (≈$0.284)
+🔹 Turn 8.2k tok (≈$0.061)  ·  Session 42k tok (≈$0.284)
 📊 Remaining   Context 81%  ·  5h 70%  ·  Weekly 92%
 💰 Monthly snapshot  ·  80% left (≈$80.00)
 ```

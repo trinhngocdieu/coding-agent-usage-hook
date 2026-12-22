@@ -52,7 +52,7 @@ with tempfile.TemporaryDirectory() as tmp:
     transcript.write_text("".join(json.dumps(e) + "\n" for e in events))
     payload = {"transcript_path": str(transcript), "turn_id": "2"}
     msg = invoke(hooks, payload)
-    assert "Turn 1k tokens (≈$0.010)" in msg and "Session 2k" in msg and "Monthly" not in msg, msg
+    assert "Turn 1k tok (≈$0.010)" in msg and "Session 2k" in msg and "Monthly" not in msg, msg
     (home / ".codex/turn-usage/budget.json").write_text(json.dumps({
         "month": date.today().strftime("%Y-%m"), "limit": 100, "spent": 20}))
     events[4]["payload"]["model"] = "unknown"
@@ -60,7 +60,7 @@ with tempfile.TemporaryDirectory() as tmp:
     transcript.write_text("".join(json.dumps(e) + "\n" for e in events))
     msg = invoke(hooks, payload)
     assert msg.splitlines() == [
-        "🔹 Turn 1k tokens  ·  Session 2k tokens",
+        "🔹 Turn 1k tok  ·  Session 2k tok",
         "📊 Remaining   Context 87%",
         "💰 Monthly snapshot  ·  80% left (≈$80.00)",
     ], msg

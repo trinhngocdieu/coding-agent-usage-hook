@@ -89,7 +89,7 @@ def token_row(label, tokens, cost, seen):
             count = f"{tokens / divisor:.1f}".rstrip("0").rstrip(".") + suffix
             break
     estimate = "" if cost is None else f" (≈${cost:.3f})"
-    return f"{label} {count} tokens{estimate}"
+    return f"{label} {count} tok{estimate}"
 
 
 def report(info, limits, token_rows):

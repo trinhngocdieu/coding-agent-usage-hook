@@ -2,7 +2,7 @@
 
 See how many tokens you used after each turn in **Claude Code** or **Codex**. The summary also shows how much context you have left, plus estimated costs and budget when available.
 
-[Quick start](#quick-start) · [Budget setup](#budget-setup) · [Update or remove](#maintenance)
+[Install](#install) · [Budget setup](#budget-setup) · [Update or remove](#maintenance)
 
 ## 👀 Example
 
@@ -12,8 +12,8 @@ See how many tokens you used after each turn in **Claude Code** or **Codex**. Th
 
 In this example, the turn used **18.2k tokens**, leaving **93% of the context window** and **14% of the budget** ($69.05 of $500).
 
-<a id="quick-start"></a>
-## 🚀 Quick start
+<a id="install"></a>
+## 🚀 Install
 
 You’ll need macOS or Linux, Git and Python 3.9+. For Claude Code, also install Bash and `jq` (`brew install jq` on macOS). Make sure your client can find them on `PATH`.
 

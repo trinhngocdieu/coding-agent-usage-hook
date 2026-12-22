@@ -47,7 +47,7 @@ On the first Codex install, the installer checks account limits through `codex a
 | Turn | Tokens used for the latest exchange |
 | Session | Total tokens used in this conversation |
 | Context | Tokens still available in the context window, shown as remaining / capacity |
-| Budget | Money left out of the available budget, when known |
+| Budget | Remaining money or credits, when known |
 | ≈$ | Estimated cost when pricing is available |
 
 Estimates can miss usage elsewhere. Check your provider’s dashboard for actual charges.
@@ -58,7 +58,9 @@ Estimates can miss usage elsewhere. Check your provider’s dashboard for actual
 Start with the default install. If the hook can’t find a limit, it skips the budget line. You can still track tokens and context.
 
 - **Claude Code** checks the [status line](https://code.claude.com/docs/en/statusline#spend-limit-fields) for a monthly gateway limit. USD amounts require Claude Code and gateway v2.1.284 or later and can take a few minutes to appear. Gateway limits can differ from account credits.
-- **Codex** checks the transcript for individual limits each turn. Credits and USD stay separate. A live limit and a monthly budget can appear together when their periods differ.
+- **Codex** checks the transcript for individual limits each turn. The meter shows the remaining balance, rounded for display. A trailing `*` marks a cached install value. If both a live limit and a manual budget exist, the second meter is labeled **Manual**.
+
+Codex shows USD when available. For credit-based accounts, the default is compact credits (`9.8k/12.5k cr`). To see estimated dollars, divide your account’s dollar cap by its credit cap and save that rate in `~/.codex/turn-usage/usd-per-credit`. For example, **only if** $500 buys 12,500 credits, run `echo 0.04 > ~/.codex/turn-usage/usd-per-credit` and restart Codex. The meter then shows amounts like `78% ≈$392/$500`. Remove the file when switching accounts.
 
 <details>
 <summary>Set a budget manually</summary>

@@ -65,9 +65,13 @@ def spend($label; $suffix):
   select($cap > 0 and $used >= 0 and ($cap|isfinite) and ($used|isfinite)
     and ($reset == null or ($reset|tonumber?) > now) and ($unit=="credit" or $unit=="usd")) |
   ([0,$cap-$used]|max) as $left |
-  ($cap|fixed(2)|rtrimstr(".00")) as $total |
-  (if $unit=="usd" then "$\($left|fixed(2)) / $\($total)" else "\($left|fixed(2)) / \($total) credits" end) as $amount |
-  "💰 \($label) \(100*$left/$cap|bar) left (\($amount))\($suffix)";
+  (if $unit=="usd" then 1 else
+    (try ($ENV.CODEX_USD_PER_CREDIT|tonumber|select(isfinite and . > 0)) catch null) // null end) as $rate |
+  def compact: if . >= 1000 then tok elif . >= 1 then round|tostring else fixed(2) end;
+  (if $rate then
+     (if $unit=="usd" then "" else "≈" end) + "$\($left*$rate|compact)/$\($cap*$rate|compact)"
+   else "\($left|compact)/\($cap|compact) cr" end) as $amount |
+  "💰 \($label) \(100*$left/$cap|bar) \($amount)\($suffix)";
 def context:
   (.model_context_window|numbers|select(. > 0)) as $cap |
   (.last_token_usage.total_tokens|numbers|select(. >= 0)) as $used |
@@ -96,14 +100,14 @@ if $ARGS.named.mode=="cache" then
   usage | {turn,session,info:{model_context_window:.info.model_context_window,last_token_usage:{total_tokens:.info.last_token_usage.total_tokens}},
     limits:{primary:.limits.primary,secondary:.limits.secondary,individual_limit:.limits.individual_limit}}
 else
-(if $ARGS.named.mode=="footer" then footer_usage else usage end) | [
+(if $ARGS.named.mode=="footer" then footer_usage else usage end) | .limits.individual_limit as $live | [
   "🪙 " + (.turn|row("Turn")) + "  ·  " + (.session|row("Session")),
   (.info|context),
   (first(.limits.primary,.limits.secondary | objects | select(.window_minutes==300) | .used_percent | numbers)
     | "📊 5h      \(100-.|bar) left"),
-  (if .limits.individual_limit != null then .limits.individual_limit | spend("Limit  "; "")
-   else $snapshot | spend("Limit  "; " (snapshot)") end),
-  ($budget | objects | select(.month==$month) | {limit,used:.spent,unit:"usd"} | spend("Budget "; ""))
+  (if .limits.individual_limit != null then .limits.individual_limit | spend("Budget"; "")
+   else $snapshot | spend("Budget"; "*") end),
+  ($budget | objects | select(.month==$month) | {limit,used:.spent,unit:"usd"} | spend(if $live then "Manual" else "Budget" end; ""))
 ] | if $ARGS.named.mode=="footer" then {systemMessage:join("\n")}
 else
   # Each desktop meter gets its own line, with the budget below context.

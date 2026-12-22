@@ -6,7 +6,7 @@ tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 mkdir "$tmp/bin"
 export HOME="$tmp/home with spaces"
-unset USAGE_BAR_STYLE
+unset USAGE_BAR_STYLE CODEX_USD_PER_CREDIT
 real_jq=$(command -v jq)
 for tool in bash sh cat mkdir mktemp mv rm rmdir ln chmod touch stat cp awk sed grep date dirname mkfifo find sleep; do
   ln -s "$(command -v "$tool")" "$tmp/bin/$tool"
@@ -65,20 +65,27 @@ events() {
 events gpt-6-astra 13 '{}'
 msg=$(invoke "$codex" "$payload")
 contains "$msg" 'Turn 1k tok (≈$0.010) ‹ Session 2k tok (≈$0.020)'
-contains "$msg" '70% left ($70.00 / $100) (snapshot)'
+contains "$msg" '70% $70/$100*'
+echo '{"limit":12500,"used":2711.75,"unit":"credit","resetsAt":4102444800}' > "$folder/detected.json"
+contains "$(invoke "$codex" "$payload")" '78% 9.8k/12.5k cr*'
+echo 0.04 > "$folder/usd-per-credit"
+contains "$(invoke "$codex" "$payload")" '78% ≈$392/$500*'
+echo invalid > "$folder/usd-per-credit"
+contains "$(invoke "$codex" "$payload")" '78% 9.8k/12.5k cr*'
+rm "$folder/usd-per-credit"
 echo '{"limit":100,"used":30,"resetsAt":1}' >"$folder/detected.json"
-[[ $(invoke "$codex" "$payload") != *snapshot* ]] || fail "Expired limit"
+[[ $(invoke "$codex" "$payload") != *Budget* ]] || fail "Expired limit"
 events unknown 13 '{"individual_limit":{"limit":"200","used":"50"}}'
-contains "$(invoke "$codex" "$payload")" '75% left (150.00 / 200 credits)'
+contains "$(invoke "$codex" "$payload")" '75% 150/200 cr'
 jq -n --arg month "$(date +%Y-%m)" '{month:$month,limit:100,spent:20}' > "$folder/budget.json"
 events unknown 13 '{"primary":{"window_minutes":300,"used_percent":30},"individual_limit":{"limit":200,"used":50,"unit":"usd"}}'
 msg=$(invoke "$codex" "$payload")
 contains "$msg" 'Turn 1k tok ‹ Session 2k tok'
 contains "$msg" '87% left (87 / 100)
-💰 Budget  🟩🟩🟩🟩🟩🟩🟩🟩⬜⬜'
+💰 Budget 🟩🟩🟩🟩🟩🟩🟩🟩⬜⬜'
 contains "$msg" '5h      🟩🟩🟩🟩🟩🟩🟩⬜⬜⬜ 70%'
-contains "$msg" '75% left ($150.00 / $200)'
-contains "$msg" '80% left ($80.00 / $100)'
+contains "$msg" '75% $150/$200'
+contains "$msg" '80% $80/$100'
 for p in 0 1 19 20 49 50 99 100; do
   events unknown "$((100-p))" '{}'
   case $p in
@@ -120,7 +127,7 @@ jq -se '
   length==4 and .[0].result.capabilities.resources=={} and
   .[1].result.tools[0]._meta["openai/ui"].entrypoints==[{type:"statusline",resourceUri:"ui://turn-usage/footer"}] and
   (.[2]|tree|.props.wrap=="wrap" and .props.rowGap==0) and
-  (.[2]|tree|visible|contains("Turn 1k tok") and contains("89% left") and contains("80% left")) and
+  (.[2]|tree|visible|contains("Turn 1k tok") and contains("89% left") and contains("80% $80/$100")) and
   (.[3]|tree|visible|contains("Session 3k tok") and (contains("Turn 1k")|not))
 ' "$HOME/responses" >/dev/null || fail "Footer discovery or thread isolation"
 [[ -z $(sh -c "$codex" <<<"$(jq '.session_id="beta"' <<<"$payload")") ]] || fail "CLI Stop duplicated"

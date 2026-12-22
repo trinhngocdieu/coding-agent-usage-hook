@@ -1,6 +1,9 @@
 #!/usr/bin/env bash
 set -eu
 root=$(dirname "$0")
+if [[ -r $root/usd-per-credit ]]; then
+  export CODEX_USD_PER_CREDIT="$(<"$root/usd-per-credit")"
+fi
 report() {
   local hook path target snapshot=null budget=null
   hook=$(cat)

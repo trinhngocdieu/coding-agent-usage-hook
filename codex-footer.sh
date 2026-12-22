@@ -3,6 +3,9 @@
 set -u
 umask 077
 root=$(cd "$(dirname "$0")" && pwd)
+if [[ -r $root/usd-per-credit ]]; then
+  export CODEX_USD_PER_CREDIT="$(<"$root/usd-per-credit")"
+fi
 home=${CODEX_HOME:-$HOME/.codex}
 previous='' path='' stamp='' saved=null
 # The snapshot contains session totals but no turn boundaries. Cache only the

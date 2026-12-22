@@ -1,10 +1,10 @@
 # Turn usage hooks
 
-See token counts and estimated USD costs after each turn in Codex or Claude Code. Context and plan limits appear when the client supplies them.
+See token counts and estimated USD costs after each turn in Codex or Claude Code. The second line shows remaining context and the five-hour limit when available. Monthly budget information appears separately.
 
 ```text
 🔹 Turn 8.2k tok (≈$0.061)  ·  Session 42k tok (≈$0.284)
-📊 Remaining   Context 81%  ·  5h 70%  ·  Weekly 92%
+📊 Remaining   Context 81%  ·  5h 70%
 💰 Monthly snapshot  ·  80% left (≈$80.00)
 ```
 
@@ -37,7 +37,7 @@ Start with the normal install command. No example amounts need to be entered. If
 
 - **Claude Code** checks each status line update for a monthly gateway spend limit. The [Claude status line fields](https://code.claude.com/docs/en/statusline#spend-limit-fields) require Claude Code and gateway v2.1.284 or later for USD amounts. They may take a few minutes to appear. A gateway limit may differ from account usage credits. The hook uses the gateway estimate directly without adding session costs again.
 - **Codex** checks the transcript for an individual spend limit on each turn. It keeps credits and USD separate. The period may differ from a calendar month.
-- On first Codex install, the installer also asks the signed-in Codex CLI for account limits via `codex app-server` (up to eight seconds). This may contact the provider. Add `--offline` to skip that lookup. If available, the installer saves only the figures, unit and reset time in `~/.codex/turn-usage/detected.json`. This fixed snapshot expires at reset. Delete it when switching accounts. A live limit takes priority, followed by a manual budget file, then the install snapshot.
+- On first Codex install, the installer also asks the signed-in Codex CLI for account limits via `codex app-server` (up to eight seconds). This may contact the provider. Add `--offline` to skip that lookup. If available, the installer saves only the figures, unit and reset time in `~/.codex/turn-usage/detected.json`. This fixed snapshot expires at reset. Delete it when switching accounts. A live spend limit can appear alongside a manual monthly budget because the periods may differ. A manual budget file takes priority over the install snapshot.
 
 ## Optional manual fallback
 

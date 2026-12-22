@@ -3,14 +3,14 @@
 #
 #   claude.sh statusline   Called by the status line. Claude Code only hands the
 #                         usage numbers (cost, tokens, context window, 5-hour
-#                         and weekly plan limits) to the status line, so this
+#                         plan limits) to the status line, so this
 #                         mode saves them per session and prints a one-line
 #                         summary.
 #   claude.sh credits ...  Set or show the monthly usage-credits estimate (see below).
 #   claude.sh stop         Called by the Stop hook after each turn. Reads the
 #                         saved numbers and shows them as a message:
 #                           line 1  spend: this turn and the whole session
-#                                   left:  context, 5-hour limit, weekly limit
+#                                   left:  context, 5-hour limit
 #                           line 2  monthly usage credits left, as a bar
 #
 # Reads the hook/status-line JSON on stdin. Needs jq.
@@ -120,16 +120,14 @@ sid="${sid//[^A-Za-z0-9_-]/}"
 cache="$cache_dir/$sid.json"
 baseline="$cache_dir/$sid.turn" # session totals at the end of the previous turn
 
-# Prints: ctx_left  five_left  five_reset  week_left  week_reset  ("-" = unknown)
+# Prints: ctx_left  five_left  five_reset  ("-" = unknown)
 extract() {
   jq -r '
     def left(u): if u == null then null else ([0, 100 - u] | max) end;
     [
       (.context_window.remaining_percentage // left(.context_window.used_percentage)),
       left(.rate_limits.five_hour.used_percentage),
-      .rate_limits.five_hour.resets_at,
-      left(.rate_limits.seven_day.used_percentage),
-      .rate_limits.seven_day.resets_at
+      .rate_limits.five_hour.resets_at
     ]
     | map(if type == "number" then floor else "-" end)
     | @tsv' 2>/dev/null
@@ -181,16 +179,15 @@ if [ "$mode" = "statusline" ]; then
   jq -c '{
     cost: {total_cost_usd: .cost.total_cost_usd},
     context_window: (.context_window | {remaining_percentage, used_percentage, total_input_tokens, total_output_tokens}),
-    rate_limits: ((.rate_limits | {five_hour, seven_day} | map_values({used_percentage, resets_at}))
+    rate_limits: ((.rate_limits | {five_hour} | map_values({used_percentage, resets_at}))
       + {spend_limit: (.rate_limits.spend_limit | {period, used_usd, limit_usd, resets_at})})
   }' <<<"$input" >"$cache.tmp" && mv "$cache.tmp" "$cache" || exit 0
   # First sighting of this session: remember where the first measured turn starts.
   [ -f "$baseline" ] || stats <<<"$input" >"$baseline"
-  IFS=$'\t' read -r ctx five _ week _ <<<"$(extract <<<"$input")"
+  IFS=$'\t' read -r ctx five _ <<<"$(extract <<<"$input")"
   parts=()
   known "$ctx" && parts+=("🪟 $((100 - ctx))% used")
   known "$five" && parts+=("⏱️ ${five}% left")
-  known "$week" && parts+=("📅 ${week}% left")
   [ "${#parts[@]}" -gt 0 ] && printf '%s\n' "$(join '  ·  ' "${parts[@]}")"
   exit 0
 fi
@@ -201,10 +198,10 @@ find "$cache_dir" -type f -mtime +7 -delete 2>/dev/null
 # Give the status line a moment to save the numbers from the final reply.
 sleep 0.4
 
-ctx="-"; five="-"; five_reset="-"; week="-"; week_reset="-"
+ctx="-"; five="-"; five_reset="-"
 cost="-"; tin="-"; tout="-"
 if [ -s "$cache" ]; then
-  IFS=$'\t' read -r ctx five five_reset week week_reset <<<"$(extract <"$cache")"
+  IFS=$'\t' read -r ctx five five_reset <<<"$(extract <"$cache")"
   IFS=$'\t' read -r cost tin tout <<<"$(stats <"$cache")"
 fi
 
@@ -237,7 +234,6 @@ if known "$cost" || known "$tin"; then
 fi
 # Plan limits (when Claude Code provides them) go last on the first line.
 known "$five" && parts+=("⏱️  5h left ${five}%$(reset_at "$five_reset" '%H:%M')")
-known "$week" && parts+=("📅 Week left ${week}%$(reset_at "$week_reset" '%a')")
 
 # Monthly credits get the next line to themselves, as a bar:
 #   🪟 Context used 10% | 🔷 Turn 100.5k tok ≈$0.071 | 📚 Session 124.3k tok ≈$0.262

@@ -124,12 +124,11 @@ def report(info, limits, token_rows):
         details.append(f"Context {left:.0f}%")
 
     windows = [limits.get(key) or {} for key in ("primary", "secondary")]
-    for minutes, label in ((300, "5h"), (10080, "Weekly")):
-        for window in windows:
-            if window.get("window_minutes") == minutes and window.get("used_percent") is not None:
-                left = max(0, min(100, 100 - window["used_percent"]))
-                details.append(f"{label} {left:.0f}%")
-                break
+    for window in windows:
+        if window.get("window_minutes") == 300 and window.get("used_percent") is not None:
+            left = max(0, min(100, 100 - window["used_percent"]))
+            details.append(f"5h {left:.0f}%")
+            break
 
     if details:
         lines.append("📊 Remaining   " + "  ·  ".join(details))
@@ -142,7 +141,7 @@ def report(info, limits, token_rows):
         except (OSError, ValueError):
             pass
     if line:
-        return "\n".join(lines + [line])
+        lines.append(line)
     # Optional manual snapshot, valid only during the specified calendar month.
     try:
         budget = json.loads(Path(__file__).with_name("budget.json").read_text())

@@ -69,7 +69,7 @@ echo '{"id":1,"result":{"rateLimits":{"individualLimit":{"limit":"100","used":"3
     events[5]["payload"]["rate_limits"] = {"individual_limit": {"limit":"200","used":"50"}}
     transcript.write_text("".join(json.dumps(e) + "\n" for e in events))
     assert "75% left (150.00 credits)" in invoke(hooks, payload)
-    del events[5]["payload"]["rate_limits"]
+    events[5]["payload"]["rate_limits"] = {"secondary": {"window_minutes":10080, "used_percent":8}}
     (home / ".codex/turn-usage/budget.json").write_text(json.dumps({
         "month": date.today().strftime("%Y-%m"), "limit": 100, "spent": 20}))
     events[4]["payload"]["model"] = "unknown"
@@ -81,6 +81,12 @@ echo '{"id":1,"result":{"rateLimits":{"individualLimit":{"limit":"100","used":"3
         "📊 Remaining   Context 87%",
         "💰 Monthly snapshot  ·  80% left (≈$80.00)",
     ], msg
+    limits = events[5]["payload"]["rate_limits"]
+    limits["primary"] = {"window_minutes": 300, "used_percent": 30}
+    limits["individual_limit"] = {"limit": "200", "used": "50", "unit": "usd"}
+    transcript.write_text("".join(json.dumps(e) + "\n" for e in events))
+    msg = invoke(hooks, payload)
+    assert "5h 70%" in msg and "92%" not in msg and "80% left (≈$80.00)" in msg, msg
     assert "unavailable" in invoke(hooks, {})
 
     for i in (0, 1, 2):
@@ -93,9 +99,10 @@ echo '{"id":1,"result":{"rateLimits":{"individualLimit":{"limit":"100","used":"3
             assert "Turn 110 tok ≈$0.100" in msg, msg
     assert "Session 220 tok" in msg
     assert "omit" not in (home / ".claude/turn-usage/cache/demo.json").read_text()
-    data["rate_limits"] = {"spend_limit": {"period":"monthly", "used_usd":25, "limit_usd":100}}
-    invoke(settings, data, True)
-    assert "$75.00" in invoke(settings, data)
+    data["rate_limits"] = {"seven_day": {"used_percentage":8}, "spend_limit": {"period":"monthly", "used_usd":25, "limit_usd":100}}
+    assert "92%" not in invoke(settings, data, True)
+    monthly = invoke(settings, data)
+    assert "$75.00" in monthly and "92%" not in monthly, monthly
     data["rate_limits"]["spend_limit"]["period"] = "weekly"
     invoke(settings, data, True)
     assert "Monthly" not in invoke(settings, data)

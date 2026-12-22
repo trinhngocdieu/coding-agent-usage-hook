@@ -23,16 +23,16 @@ bash install.sh
 
 Restart your client, approve the hook if prompted and send a short message to see the summary.
 
-**Requirements** — macOS or Linux with Bash and Python 3.9+. The installer skips `jq` if it’s already on your `PATH`. Otherwise, it installs `jq` through Homebrew on macOS or a supported package manager on Linux. You may be prompted for your password on Linux.
+**Requirements** — macOS or Linux with Bash and standard shell utilities. No Python is required. The installer skips `jq` if it’s already on your `PATH`. Otherwise, it installs `jq` through Homebrew on macOS or a supported package manager on Linux. You may be prompted for your password on Linux.
 
 <details>
 <summary>⚙️ Setup notes and backups</summary>
 
 The installer copies scripts into `~/.claude/turn-usage/` or `~/.codex/turn-usage/`. It registers a Stop hook in `~/.claude/settings.json` or `~/.codex/hooks.json` and configures Claude’s `statusLine`. It backs up existing JSON files beside the originals. Keep those backups private. When installing both, Claude runs first.
 
-The installer registers a status line for Claude Code CLI. To switch, save your settings, remove the existing top-level `statusLine` key and rerun the installer. Remove any older usage hook from the Stop list to avoid duplicate summaries.
+The installer registers a status line for Claude Code CLI. To switch, save your settings, remove the existing top-level `statusLine` key and rerun the installer. The installer replaces its previous Python-based Codex registration automatically. Remove any unrelated legacy usage hooks separately to avoid duplicate summaries.
 
-On the first Codex install, the installer checks account limits through `codex app-server`. This can contact the provider and take up to eight seconds. Add `--offline` to skip both the account check and automatic package installation. Claude Code then requires `jq` on your `PATH`.
+On the first Codex install, the installer checks account limits through `codex app-server`. This can contact the provider and take up to eight seconds. Add `--offline` to skip both the account check and automatic package installation. Both clients then require `jq` on your `PATH`.
 
 </details>
 
@@ -81,7 +81,8 @@ This snapshot stays fixed until you edit it and expires next month. It takes pri
 <summary>🛠️ How usage is calculated and stored</summary>
 
 - Claude Code CLI compares status line samples. The first sample sets the baseline, so the first turn can show zero tokens. A delayed refresh can move usage to the next turn. Context includes cached input and uses the [full window size](https://code.claude.com/docs/en/statusline#context-window-fields), so it can differ from the auto-compact percentage. The hook uses gateway estimates directly to avoid counting costs twice.
-- Codex compares cumulative token counts in the local transcript at turn boundaries. Large transcripts can exceed the hook timeout. Cost estimates use rates in `codex.py` and assume 30-minute cache writes. Unknown prices are omitted.
+- Claude Desktop can use local transcript records when the status line is unavailable. The hook counts repeated blocks from one request once and estimates context and cost when it has enough information. Transcript estimates do not change the manual budget ledger.
+- Codex compares cumulative token counts in the local transcript at turn boundaries. Large transcripts can exceed the hook timeout. Cost estimates use rates in `codex.jq` and assume 30-minute cache writes. Unknown prices are omitted.
 - Both hooks run locally without network requests. Claude caches usage and baselines by session ID. The Stop hook removes cache files older than seven days. Monthly tracking records timestamps and cost changes locally.
 - If Claude’s bars render poorly, set `USAGE_BAR_STYLE=plain` or `USAGE_BAR_STYLE=color` (ANSI) in the client environment.
 
@@ -96,6 +97,6 @@ Run these commands from the cloned folder.
 | --- | --- |
 | Update | `git pull --ff-only && bash install.sh` |
 | Remove unchanged hook entries | `bash install.sh --remove` |
-| Test with synthetic data in a temporary home | `python3 test_hooks.py` |
+| Test with synthetic data in a temporary home | `bash test_hooks.sh` |
 
 Restart your client after updating or removing hooks. Removal leaves scripts and local data in the two `turn-usage` directories. Delete them if you no longer need the data and restore any previous custom status line from your backup.

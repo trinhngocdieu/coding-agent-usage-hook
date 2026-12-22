@@ -227,7 +227,10 @@ fi
 # Keep transcript estimates separate from the CLI baseline and spending ledger.
 fallback=""
 if ! known "$tin" && ! known "$cost" && ! known "$ctx"; then
-  fallback="$(python3 "$(dirname "$0")/claude_transcript.py" <<<"$input" 2>/dev/null)"
+  transcript="$(jq -r '.transcript_path // empty' <<<"$input" 2>/dev/null)"
+  if [[ $transcript == *.jsonl && -f $transcript && -r $transcript ]]; then
+    fallback="$(jq -Rnr --arg sid "$sid" -f "$(dirname "$0")/claude_transcript.jq" <"$transcript" 2>/dev/null)"
+  fi
   if [ -n "$fallback" ]; then
     IFS=$'\t' read -r turn_cost turn_in turn_out cost tin tout ctx ctx_tokens_left capacity <<<"$fallback"
   fi

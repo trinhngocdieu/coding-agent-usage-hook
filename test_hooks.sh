@@ -1,0 +1,160 @@
+#!/usr/bin/env bash
+# Use mock clients, a private HOME and a PATH without Python or real package managers.
+set -euo pipefail
+cd "$(dirname "$0")"
+tmp=$(mktemp -d)
+trap 'rm -rf "$tmp"' EXIT
+mkdir "$tmp/bin"
+export HOME="$tmp/home with spaces"
+unset USAGE_BAR_STYLE
+real_jq=$(command -v jq)
+for tool in bash sh cat mkdir mktemp mv rm rmdir ln chmod awk sed grep date dirname mkfifo find sleep; do
+  ln -s "$(command -v "$tool")" "$tmp/bin/$tool"
+done
+export PATH="$tmp/bin"
+export real_jq
+fail() { echo "FAIL: $*" >&2; exit 1; }
+contains() { [[ $1 == *"$2"* ]] || fail "Expected $2 in $1"; }
+reject() { if bash install.sh "$@" >/dev/null 2>&1; then fail "Unexpected success: $*"; fi; }
+
+cat > "$PATH/brew" <<'MOCK'
+#!/bin/sh
+[ "$*" = "install jq" ] || exit 1
+ln -s "$real_jq" "$PATH/jq"
+MOCK
+cat > "$PATH/codex" <<'MOCK'
+#!/bin/sh
+read -r init
+echo '{"id":0,"result":{}}'
+read -r ready
+read -r query
+echo '{"id":1,"result":{"rateLimits":{"individualLimit":{"limit":"100","used":"30","unit":"usd","resetsAt":4102444800}}}}'
+MOCK
+chmod +x "$PATH/brew" "$PATH/codex"
+reject --offline
+reject --remove
+reject typo
+[[ ! -e $PATH/jq ]] || fail "Unexpected package installation"
+settings="$HOME/.claude/settings.json"
+hooks="$HOME/.codex/hooks.json"
+mkdir -p "$HOME/.claude"
+echo '{"statusLine":{"command":"custom"}}' >"$settings"
+reject claude
+jq -e '.statusLine.command=="custom"' "$settings" >/dev/null
+echo '{"hooks":{"Stop":[{"hooks":[{"command":"echo ok"}]}]},"other":true}' >"$settings"
+bash install.sh
+bash install.sh
+jq -e '(.hooks.Stop|length)==2' "$settings" >/dev/null
+jq -e '(.hooks.Stop|length)==1' "$hooks" >/dev/null
+claude=$(jq -r '.hooks.Stop[-1].hooks[0].command' "$settings")
+status=$(jq -r '.statusLine.command' "$settings")
+codex=$(jq -r '.hooks.Stop[-1].hooks[0].command' "$hooks")
+invoke() { sh -c "$1" <<<"$2" | jq -er .systemMessage; }
+log="$HOME/events.jsonl"
+payload=$(jq -nc --arg path "$log" '{transcript_path:$path, turn_id:"2"}')
+folder="$HOME/.codex/turn-usage"
+events() {
+  jq -nc --arg model "$1" --argjson used "$2" --argjson limits "$3" '
+    (1,2) as $i |
+    {type:"event_msg",payload:{type:"task_started",turn_id:($i|tostring)}},
+    {type:"turn_context",payload:{model:$model}},
+    {type:"event_msg",payload:{type:"token_count",rate_limits:$limits,
+      info:{total_token_usage:{total_tokens:($i*1000),input_tokens:($i*1000)},
+        model_context_window:100,last_token_usage:{total_tokens:$used}}}}' > "$log"
+}
+events gpt-6-astra 13 '{}'
+msg=$(invoke "$codex" "$payload")
+contains "$msg" 'Turn 1k tok (≈$0.010)  ·  Session 2k tok (≈$0.020)'
+contains "$msg" '70% left ($70.00 / $100) (snapshot)'
+echo '{"limit":100,"used":30,"resetsAt":1}' >"$folder/detected.json"
+[[ $(invoke "$codex" "$payload") != *snapshot* ]] || fail "Expired limit"
+events unknown 13 '{"individual_limit":{"limit":"200","used":"50"}}'
+contains "$(invoke "$codex" "$payload")" '75% left (150.00 / 200 credits)'
+jq -n --arg month "$(date +%Y-%m)" '{month:$month,limit:100,spent:20}' > "$folder/budget.json"
+events unknown 13 '{"primary":{"window_minutes":300,"used_percent":30},"individual_limit":{"limit":200,"used":50,"unit":"usd"}}'
+msg=$(invoke "$codex" "$payload")
+contains "$msg" 'Turn 1k tok  ·  Session 2k tok'
+contains "$msg" '87% left (87 / 100)'
+contains "$msg" '5h      🟩🟩🟩🟩🟩🟩🟩⬜⬜⬜ 70%'
+contains "$msg" '75% left ($150.00 / $200)'
+contains "$msg" '80% left ($80.00 / $100)'
+for p in 0 1 19 20 49 50 99 100; do
+  events unknown "$((100-p))" '{}'
+  color=🟩
+  if ((p<20)); then color=🟥; elif ((p<50)); then color=🟨; fi
+  if ((p==0)); then color=⬜; fi
+  msg=$(invoke "$codex" "$payload")
+  contains "$msg" "Context $color"
+  contains "$msg" "$p% left ($p / 100)"
+done
+contains "$(invoke "$codex" '{}')" unavailable
+
+for i in 0 1 2; do
+  data=$(jq -nc --argjson i "$i" '{session_id:"demo",private:"omit",cost:{total_cost_usd:($i/10)},
+    context_window:{total_input_tokens:($i*100),total_output_tokens:($i*10),used_percentage:25}}')
+  contains "$(sh -c "$status" <<<"$data")" "Context 75% left"
+  if ((i>0)); then
+    msg=$(invoke "$claude" "$data")
+    contains "$msg" 'Turn 110 tok (≈$0.100)'
+  fi
+done
+contains "$msg" "Session 220 tok"
+cache="$HOME/.claude/turn-usage/cache"
+if grep -q omit "$cache/demo.json"; then fail "Private field cached"; fi
+sample() {
+  data=$(jq -c "$1" <<<"$data")
+  line=$(sh -c "$status" <<<"$data")
+  msg=$(invoke "$claude" "$data")
+}
+sample '.rate_limits.spend_limit={period:"monthly",used_usd:25,limit_usd:100}'
+contains "$msg" '75% left ($75.00 / $100)'
+sample '.context_window.used_percentage=85 | .rate_limits.spend_limit.used_usd=73'
+contains "$msg" '🟥🟥⬜⬜⬜⬜⬜⬜⬜⬜ 15%'
+contains "$msg" '🟨🟨🟨⬜⬜⬜⬜⬜⬜⬜ 27%'
+sample '.rate_limits.spend_limit.period="weekly"'
+[[ $msg != *Budget* ]] || fail "Weekly limit shown as monthly"
+bash "$HOME/.claude/turn-usage/claude.sh" credits 20 100
+sample '.context_window += {context_window_size:200000,used_percentage:40,current_usage:{input_tokens:4000,cache_creation_input_tokens:10000,cache_read_input_tokens:50000}}'
+contains "$msg" '68% left (136k / 200k)'
+contains "$msg" '$80.00'
+sample '.context_window += {current_usage:null,total_input_tokens:64000}'
+contains "$line" '68% left (136k / 200k)'
+sample '.context_window.context_window_size=0'
+contains "$line" '60% left'
+sample '.context_window.remaining_percentage=27'
+contains "$line" '27% left'
+sample '.context_window += {context_window_size:100,total_input_tokens:101} | .rate_limits.spend_limit={period:"monthly",used_usd:110,limit_usd:99.50}'
+contains "$msg" '0% left (0 / 100)'
+contains "$msg" '0% left ($0.00 / $99.50)'
+
+desktop=$(jq -nc --arg path "$log" '{session_id:"desktop", transcript_path:$path}')
+jq -nc '
+  def prompt: {type:"user",message:{content:"hi"}};
+  def reply($id): {type:"assistant",sessionId:"desktop",message:{
+    id:$id,model:"claude-fable-5-2",usage:{input_tokens:1000,output_tokens:100,
+    cache_read_input_tokens:10000,cache_creation_input_tokens:1000,
+    cache_creation:{ephemeral_1h_input_tokens:500,ephemeral_5m_input_tokens:500}}}};
+  prompt,reply("a"),prompt,reply("b"),reply("b"),
+  {type:"user",message:{content:[{type:"tool_result"}]}},reply("c"),
+  (reply("d")|.isSidechain=true),(reply("e")|.sessionId="other")' >"$log"
+echo '{' >>"$log"
+msg=$(invoke "$claude" "$desktop")
+contains "$msg" '🪙 Turn 24.2k tok (≈$0.054)  ·  Session 36.3k tok (≈$0.081)'
+contains "$msg" '99% left (988k / 1M)'
+contains "$msg" '$80.00'
+[[ $msg == 🪙* && $msg == "$(invoke "$claude" "$desktop")" && ! -e $cache/desktop.turn ]] || fail "Desktop baseline"
+echo '{"type":"assistant","message":{"usage":{"input_tokens":12,"output_tokens":1}}}' > "$log"
+contains "$(invoke "$claude" "$desktop")" 'Turn 13 tok  ·  Session 13 tok'
+echo 'bad data' >"$log"
+[[ $(invoke "$claude" "$desktop") == 💰* ]] || fail "Missing budget fallback"
+rm "$log"
+[[ $(invoke "$claude" "$desktop") == 💰* ]] || fail "Missing transcript"
+bash install.sh --remove
+jq -e '. == {hooks:{Stop:[{hooks:[{command:"echo ok"}]}]},other:true}' "$settings" >/dev/null
+jq -e '. == {}' "$hooks" >/dev/null
+
+# Migration changes only the old, unmodified command.
+echo '{"hooks":{"Stop":[{"hooks":[{"type":"command","command":"python3 \"$HOME/.codex/turn-usage/codex.py\"","timeout":10}]}]}}' >"$hooks"
+bash install.sh codex --offline
+jq -e --arg cmd "$codex" '(.hooks.Stop|length)==1 and .hooks.Stop[0].hooks[0].command==$cmd' "$hooks" >/dev/null
+echo 'Passed'

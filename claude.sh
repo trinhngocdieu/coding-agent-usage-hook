@@ -22,8 +22,7 @@ cache_dir="$HOME/.claude/turn-usage/cache"
 mkdir -p "$cache_dir"
 
 # ---- usage credits (monthly) ----
-# Claude Code shows "Usage credits: $X / $Y spent" only inside the interactive
-# /usage screen; scripts cannot read it. So this is an estimate: start from the
+# Prefer monthly gateway spend when available. Manual fallback starts from the
 # figure you last saw in /usage, then add the cost of every turn since.
 #   claude.sh credits <spent> [limit]    e.g.  claude.sh credits 167.55 500
 # Re-run it whenever the estimate drifts from what /usage shows.
@@ -88,7 +87,15 @@ blocks() {
 # credits_line -> "💰 Monthly left ■■■□□ 58%  ≈$293.39"   (the monthly estimate as a bar, on a line of its own)
 credits_line() {
   local spent limit left pct
-  IFS=$'\t' read -r spent limit <<<"$(credits_now)" || return
+  local source
+  source="$(jq -r '
+    .rate_limits.spend_limit
+    | select(.period == "monthly" and (.resets_at == null or ((.resets_at | type) == "number" and .resets_at > now)))
+    | select((.used_usd | type) == "number" and .used_usd >= 0)
+    | select((.limit_usd | type) == "number" and .limit_usd > 0)
+    | [.used_usd, .limit_usd] | @tsv' "$cache" 2>/dev/null)"
+  [ -n "$source" ] || source="$(credits_now)" || return
+  IFS=$'\t' read -r spent limit <<<"$source"
   [ -n "$limit" ] || return
   IFS=$'\t' read -r left pct <<<"$(awk -v s="$spent" -v l="$limit" 'BEGIN {
     left = l - s; if (left < 0) left = 0
@@ -174,7 +181,8 @@ if [ "$mode" = "statusline" ]; then
   jq -c '{
     cost: {total_cost_usd: .cost.total_cost_usd},
     context_window: (.context_window | {remaining_percentage, used_percentage, total_input_tokens, total_output_tokens}),
-    rate_limits: (.rate_limits | {five_hour, seven_day} | map_values({used_percentage, resets_at}))
+    rate_limits: ((.rate_limits | {five_hour, seven_day} | map_values({used_percentage, resets_at}))
+      + {spend_limit: (.rate_limits.spend_limit | {period, used_usd, limit_usd, resets_at})})
   }' <<<"$input" >"$cache.tmp" && mv "$cache.tmp" "$cache" || exit 0
   # First sighting of this session: remember where the first measured turn starts.
   [ -f "$baseline" ] || stats <<<"$input" >"$baseline"

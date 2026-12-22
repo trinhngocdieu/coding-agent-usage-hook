@@ -28,6 +28,17 @@ with tempfile.TemporaryDirectory() as tmp:
     assert read(settings)["statusLine"]["command"] == "custom"
     existing = {"hooks": {"Stop": [{"hooks": [{"type": "command", "command": "echo ok"}]}]}, "other": True}
     settings.write_text(json.dumps(existing))
+    # Never invoke a real account lookup in tests.
+    cli = home / "codex"
+    cli.write_text("""#!/bin/sh
+read -r init
+echo '{"id":0,"result":{}}'
+read -r ready
+read -r query
+echo '{"id":1,"result":{"rateLimits":{"individualLimit":{"limit":"100","used":"30","unit":"usd","resetsAt":4102444800}}}}'
+""")
+    cli.chmod(0o700)
+    env["PATH"] = tmp + os.pathsep + env["PATH"]
     run(install)
     run(install)
     hooks = home / ".codex/hooks.json"
@@ -53,6 +64,12 @@ with tempfile.TemporaryDirectory() as tmp:
     payload = {"transcript_path": str(transcript), "turn_id": "2"}
     msg = invoke(hooks, payload)
     assert "Turn 1k tok (≈$0.010)" in msg and "Session 2k" in msg and "Monthly" not in msg, msg
+    assert "70% left ($70.00)" in msg, msg
+    (home / ".codex/turn-usage/detected.json").write_text('{"limit":"100","used":"30","resetsAt":1}')
+    events[5]["payload"]["rate_limits"] = {"individual_limit": {"limit":"200","used":"50"}}
+    transcript.write_text("".join(json.dumps(e) + "\n" for e in events))
+    assert "75% left (150.00 credits)" in invoke(hooks, payload)
+    del events[5]["payload"]["rate_limits"]
     (home / ".codex/turn-usage/budget.json").write_text(json.dumps({
         "month": date.today().strftime("%Y-%m"), "limit": 100, "spent": 20}))
     events[4]["payload"]["model"] = "unknown"
@@ -76,6 +93,14 @@ with tempfile.TemporaryDirectory() as tmp:
             assert "Turn 110 tok ≈$0.100" in msg, msg
     assert "Session 220 tok" in msg
     assert "omit" not in (home / ".claude/turn-usage/cache/demo.json").read_text()
+    data["rate_limits"] = {"spend_limit": {"period":"monthly", "used_usd":25, "limit_usd":100}}
+    invoke(settings, data, True)
+    assert "$75.00" in invoke(settings, data)
+    data["rate_limits"]["spend_limit"]["period"] = "weekly"
+    invoke(settings, data, True)
+    assert "Monthly" not in invoke(settings, data)
+    run(["bash", str(home / ".claude/turn-usage/claude.sh"), "credits", "20", "100"])
+    assert "$80.00" in invoke(settings, data)
     run(install + ["--remove"])
     assert read(settings) == existing and read(hooks) == {}
     print("Passed")

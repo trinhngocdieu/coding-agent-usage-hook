@@ -31,9 +31,17 @@ The installer copies scripts into `~/.codex/turn-usage/` and/or `~/.claude/turn-
 - Neither script makes network requests. Claude stores selected usage fields and baselines in a local cache keyed by session ID. Stop cleans up cache files older than seven days. With monthly tracking enabled, a local ledger records timestamps and cost deltas.
 - Estimates may differ from billing and exclude usage elsewhere. Check the provider's usage screen for actual charges.
 
-## Optional monthly display
+## Automatic budget display
 
-For Claude, enter the amount already spent and your monthly limit in USD. For example, with $20 spent out of $100, run
+Start with the normal install command. No example amounts need to be entered. If the provider supplies no usable limit, the hook leaves out the budget line and keeps showing turn and session statistics.
+
+- **Claude Code** checks each status line update for a monthly gateway spend limit. The [Claude status line fields](https://code.claude.com/docs/en/statusline#spend-limit-fields) require Claude Code and gateway v2.1.284 or later for USD amounts. They may take a few minutes to appear. A gateway limit may differ from account usage credits. The hook uses the gateway estimate directly without adding session costs again.
+- **Codex** checks the transcript for an individual spend limit on each turn. It keeps credits and USD separate. The period may differ from a calendar month.
+- On first Codex install, the installer also asks the signed-in Codex CLI for account limits via `codex app-server` (up to eight seconds). This may contact the provider. Add `--offline` to skip that lookup. If available, the installer saves only the figures, unit and reset time in `~/.codex/turn-usage/detected.json`. This fixed snapshot expires at reset. Delete it when switching accounts. A live limit takes priority, followed by a manual budget file, then the install snapshot.
+
+## Optional manual fallback
+
+If Claude does not report a monthly limit, enter the amount already spent and your monthly limit in USD. For example, with $20 spent out of $100, run
 
 ```sh
 bash ~/.claude/turn-usage/claude.sh credits 20 100

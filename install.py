@@ -4,6 +4,9 @@ import json
 import os
 import shutil
 import tempfile
+import subprocess
+import threading
+import time
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
@@ -15,7 +18,54 @@ def write(path, data):
     os.replace(tmp.name, path)
 
 
-def configure(client, remove):
+def read_codex_limit():
+    """Ask the installed CLI once, using its own signed-in account."""
+    requests = [
+        ("initialize", {"clientInfo": {"name": "turn-usage", "version": "1"}}),
+        ("account/rateLimits/read", {"excludeResetCreditDetails": True}),
+    ]
+    with subprocess.Popen(
+        ["codex", "app-server"], stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+        stderr=subprocess.DEVNULL, text=True, cwd=Path.home(),
+    ) as proc:
+        timer = threading.Timer(8, proc.kill)
+        timer.start()
+        try:
+            for index, (method, params) in enumerate(requests):
+                request = dict(id=index, method=method, params=params)
+                print(json.dumps(request), file=proc.stdin, flush=True)
+                for line in proc.stdout:
+                    reply = json.loads(line)
+                    if reply.get("id") == index:
+                        break
+                else:
+                    return None
+                if "error" in reply:
+                    return None
+                if index == 0:
+                    print('{"method":"initialized"}', file=proc.stdin, flush=True)
+            return reply["result"]["rateLimits"].get("individualLimit")
+        finally:
+            timer.cancel()
+            proc.kill()
+
+
+def detect_codex(folder):
+    if (folder / "budget.json").exists() or not shutil.which("codex"):
+        return
+    try:
+        limit = read_codex_limit()
+        if limit and limit["resetsAt"] > time.time() and limit["limit"] != "unlimited":
+            fields = {k: limit[k] for k in ("limit", "used", "resetsAt", "unit") if k in limit}
+            write(folder / "detected.json", json.dumps(fields).encode())
+            print("Saved Codex spend limit snapshot.")
+            return
+    except (OSError, AttributeError, KeyError, TypeError, ValueError):
+        pass
+    print("Codex limit unavailable. The hook will check each turn.")
+
+
+def configure(client, remove, detect=True):
     claude = client == "claude"
     home = Path.home() / ("." + client)
     config = home / ("settings.json" if claude else "hooks.json")
@@ -54,7 +104,10 @@ def configure(client, remove):
         if stop not in stops:
             stops.append(stop)
         folder.mkdir(mode=0o700, parents=True, exist_ok=True)
+        first_install = not script.exists()
         write(script, (ROOT / script.name).read_bytes())
+        if first_install and not claude and detect:
+            detect_codex(folder)
     if json.dumps(settings) != before:
         if config.exists():
             with tempfile.NamedTemporaryFile(dir=home, prefix=config.name + ".backup-", delete=False) as backup:
@@ -68,6 +121,7 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("client", choices=["codex", "claude", "both"])
     parser.add_argument("--remove", action="store_true")
+    parser.add_argument("--offline", action="store_true", help="Skip the Codex account lookup")
     args = parser.parse_args()
     for name in (["claude", "codex"] if args.client == "both" else [args.client]):
-        configure(name, args.remove)
+        configure(name, args.remove, not args.offline)

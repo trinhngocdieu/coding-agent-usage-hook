@@ -1,4 +1,5 @@
 import sys
+import time
 import json
 from datetime import date
 from pathlib import Path
@@ -92,6 +93,27 @@ def token_row(label, tokens, cost, seen):
     return f"{label} {count} tok{estimate}"
 
 
+def spend_line(cap, snapshot=False):
+    if not isinstance(cap, dict):
+        return None
+    try:
+        limit, used = float(cap["limit"]), float(cap["used"])
+        reset = cap.get("resets_at", cap.get("resetsAt"))
+        if reset is not None and float(reset) <= time.time():
+            return None
+        if not (0 < limit < float("inf") and 0 <= used < float("inf")):
+            return None
+    except (ValueError, TypeError, KeyError, OverflowError):
+        return None
+    remaining = max(0, limit - used)
+    unit = cap.get("unit", "credit")
+    if unit not in ("usd", "credit"):
+        return None
+    amount = f"${remaining:.2f}" if unit == "usd" else f"{remaining:.2f} credits"
+    label = "Limit snapshot" if snapshot else "Spend limit"
+    return f"💰 {label}  ·  {remaining / limit:.0%} left ({amount})"
+
+
 def report(info, limits, token_rows):
     lines = ["🔹 " + "  ·  ".join(token_rows)]
     details = []
@@ -111,6 +133,16 @@ def report(info, limits, token_rows):
 
     if details:
         lines.append("📊 Remaining   " + "  ·  ".join(details))
+    live = limits.get("individual_limit")
+    line = spend_line(live)
+    if live is None and not Path(__file__).with_name("budget.json").exists():
+        try:
+            saved = json.loads(Path(__file__).with_name("detected.json").read_text())
+            line = spend_line(saved, snapshot=True)
+        except (OSError, ValueError):
+            pass
+    if line:
+        return "\n".join(lines + [line])
     # Optional manual snapshot, valid only during the specified calendar month.
     try:
         budget = json.loads(Path(__file__).with_name("budget.json").read_text())

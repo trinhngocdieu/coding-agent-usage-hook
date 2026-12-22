@@ -1,0 +1,73 @@
+"""Install or remove the per-user hook registration."""
+import argparse
+import json
+import os
+import shutil
+import tempfile
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent
+
+
+def write(path, data):
+    with tempfile.NamedTemporaryFile(dir=path.parent, delete=False) as tmp:
+        tmp.write(data)
+    os.replace(tmp.name, path)
+
+
+def configure(client, remove):
+    claude = client == "claude"
+    home = Path.home() / ("." + client)
+    config = home / ("settings.json" if claude else "hooks.json")
+    folder = home / "turn-usage"
+    script = folder / ("claude.sh" if claude else "codex.py")
+    run = 'bash "$HOME/.claude/turn-usage/claude.sh"' if claude else 'python3 "$HOME/.codex/turn-usage/codex.py"'
+    stop = {"hooks": [{"type": "command", "command": run + (" stop" if claude else ""), "timeout": 10}]}
+    status = {"type": "command", "command": run + " statusline"}
+    if config.is_symlink():
+        raise SystemExit(f"Please edit symlinked settings manually: {config}")
+    original = config.read_bytes() if config.exists() else b"{}"
+    settings = json.loads(original)
+    before = json.dumps(settings)
+    if remove:
+        stops = settings.get("hooks", {}).get("Stop", [])
+        if stop in stops:
+            stops.remove(stop)
+            if not stops:
+                del settings["hooks"]["Stop"]
+                if not settings["hooks"]:
+                    del settings["hooks"]
+        if claude and settings.get("statusLine") == status:
+            del settings["statusLine"]
+    else:
+        stops = settings.setdefault("hooks", {}).setdefault("Stop", [])
+        if not isinstance(stops, list):
+            raise SystemExit(f"Expected an array at hooks.Stop in {config}")
+        legacy = "/hooks/usage.sh" if claude else "/hooks/usage-meter.py"
+        if legacy in json.dumps(stops):
+            raise SystemExit(f"Existing usage hook in {config}. Remove its Stop entry before migrating.")
+        if claude:
+            if not shutil.which("jq"):
+                raise SystemExit("Install jq first.")
+            if settings.setdefault("statusLine", status) != status:
+                raise SystemExit(f"Existing statusLine in {config}. See README before changing it.")
+        if stop not in stops:
+            stops.append(stop)
+        folder.mkdir(mode=0o700, parents=True, exist_ok=True)
+        write(script, (ROOT / script.name).read_bytes())
+    if json.dumps(settings) != before:
+        if config.exists():
+            with tempfile.NamedTemporaryFile(dir=home, prefix=config.name + ".backup-", delete=False) as backup:
+                backup.write(original)
+                print("Backup", backup.name)
+        write(config, (json.dumps(settings, indent=2, ensure_ascii=False) + "\n").encode())
+    print(client, "unregistered" if remove else "installed")
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("client", choices=["codex", "claude", "both"])
+    parser.add_argument("--remove", action="store_true")
+    args = parser.parse_args()
+    for name in (["claude", "codex"] if args.client == "both" else [args.client]):
+        configure(name, args.remove)

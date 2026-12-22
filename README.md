@@ -1,0 +1,54 @@
+# Turn usage hooks
+
+See token counts and estimated USD costs after each turn in Codex or Claude Code. Context and plan limits appear when the client supplies them.
+
+```text
+🔹 Turn 8.2k tok ≈$0.061 | 📚 Session 42k tok ≈$0.284 | 🪟 Context left 81% | 5h left 70% | Weekly left 92%
+```
+
+## Install
+
+Use macOS or Linux with Git and Python 3.9+. Claude Code also needs Bash and jq (on macOS, `brew install jq`). Make sure your client can find these tools on PATH. These commands use the default client directories.
+
+```sh
+git clone https://github.com/trinhngocdieu/turn-usage-hooks.git
+cd turn-usage-hooks
+python3 install.py both
+```
+
+Replace `both` with `codex` or `claude` for just one client. Restart the client, review and approve the hook if prompted, then finish a turn. In Claude Code, allow a status line refresh before testing. To update, run `git pull --ff-only` and repeat the install command.
+
+The installer copies scripts into `~/.codex/turn-usage/` and/or `~/.claude/turn-usage/`. It adds a Stop entry to `~/.codex/hooks.json` or `~/.claude/settings.json` and sets Claude's statusLine. Existing JSON files get a sibling backup before changes. Keep backups private. Each client is configured independently, Claude first when installing both.
+
+**Already have a Claude status line?** The installer stops to protect it. The Claude hook needs its own status line to capture usage. To switch, save your settings, remove the existing top-level `statusLine` key and rerun. Otherwise install Codex alone. If migrating from an older usage script, also remove its Stop entry to avoid duplicates.
+
+## How to read the numbers
+
+- Codex reads the session transcript locally and subtracts cumulative token counters at turn boundaries. Cost uses the static rates in `codex.py`, including a 30-minute cache write assumption. Unknown pricing shows ≈$—. Large transcripts can exceed the hook timeout.
+- Claude Code reports context **used** and takes differences between status line samples. A delayed refresh can shift usage to the next turn. The first sample sets the baseline.
+- Neither script makes network requests. Claude stores selected usage fields and baselines in a local cache keyed by session ID. Stop cleans up cache files older than seven days. With monthly tracking enabled, a local ledger records timestamps and cost deltas.
+- Estimates may differ from billing and exclude usage elsewhere. Check the provider's usage screen for actual charges.
+
+## Optional monthly display
+
+For Claude, enter the amount already spent and your monthly limit in USD. For example, with $20 spent out of $100, run
+
+```sh
+bash ~/.claude/turn-usage/claude.sh credits 20 100
+```
+
+This adds subsequent measured costs and resets at the start of each local calendar month. Repeat to recalibrate. Set `USAGE_BAR_STYLE=plain` or `emoji` in the client's environment if colors render poorly.
+
+For Codex, save a manual snapshot in `~/.codex/turn-usage/budget.json` with the current month and your own values.
+
+```json
+{"month":"2026-12","spent":20,"limit":100}
+```
+
+The snapshot stays fixed until you edit it and disappears next month.
+
+## Remove or test
+
+Run `python3 install.py both --remove` to unregister unchanged entries. Restart the clients. Scripts and local data remain in the two turn-usage directories. Delete those directories if you no longer need the data. Restore any previous custom status line from your saved settings.
+
+Run `python3 test_hooks.py` from the checkout to test both clients with synthetic data in a temporary home.

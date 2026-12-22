@@ -119,8 +119,8 @@ def percent_bar(value):
     filled = (percent + 5) // 10
     if 0 < percent < 100:
         filled = max(1, min(9, filled))
-    cells = "🟥🟧🟧🟨🟨🟨🟩🟩🟩🟩"
-    return f"{cells[:filled]}{'⬜' * (10 - filled)} {percent}%"
+    color = "🟩" if percent >= 50 else "🟨" if percent >= 20 else "🟥"
+    return f"{color * filled}{'⬜' * (10 - filled)} {percent}%"
 
 
 def report(info, limits, token_rows):

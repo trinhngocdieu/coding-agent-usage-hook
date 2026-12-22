@@ -1,11 +1,11 @@
 # Turn usage hooks
 
-See token counts and estimated USD costs after each turn in Codex or Claude Code. Codex shows remaining context and any five-hour allowance with ten-cell bars. Monthly budget information appears separately.
+See token counts and estimated USD costs after each turn in Codex or Claude Code. Codex shows remaining context and any five-hour allowance with ten-cell bars. Bars are green at 50% remaining or above, yellow from 20% to 49%, and red below 20%. Monthly budget information appears separately.
 
 ```text
 🔹 Turn 8.2k tok (≈$0.061)  ·  Session 42k tok (≈$0.284)
-📊 Context 🟥🟧🟧🟨🟨🟨🟩🟩⬜⬜ 81% left
-💰 Monthly snapshot  ·  🟥🟧🟧🟨🟨🟨🟩🟩⬜⬜ 80% left (≈$80.00)
+📊 Context 🟩🟩🟩🟩🟩🟩🟩🟩⬜⬜ 81% left
+💰 Monthly snapshot  ·  🟩🟩🟩🟩🟩🟩🟩🟩⬜⬜ 80% left (≈$80.00)
 ```
 
 ## Install

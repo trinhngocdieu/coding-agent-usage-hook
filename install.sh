@@ -78,6 +78,42 @@ write_file() {
   mv -f "$tmp" "$1"
 }
 
+# Only edit our own TOML block. Never replace another provider selection.
+configure_footer() {
+  local config="$home/config.toml" block current='' next backup
+  [[ ! -L $config ]] || die "Refusing symlinked settings: $config"
+  [[ ! -f $config ]] || current=$(cat "$config")
+  block=$(cat <<'TOML'
+# BEGIN coding-agent-usage-hook
+[mcp_servers.turn-usage]
+command = "bash"
+args = ["-c", 'exec bash "$HOME/.codex/turn-usage/codex-footer.sh"']
+
+[tui.status_line_provider]
+server = "turn-usage"
+tool = "statusline"
+# END coding-agent-usage-hook
+TOML
+)
+  if $remove; then
+    [[ $current == *"$block"* ]] || return 0
+    next=${current/"$block"/}
+  else
+    [[ $current != *"$block"* ]] || return 0
+    if grep -Eq 'status_line_provider|mcp_servers.*turn-usage|BEGIN coding-agent-usage-hook' <<<"$current"; then
+      echo "Existing Codex footer configuration preserved. Check /statusline." >&2
+      return 0
+    fi
+    next="${current:+$current$'\n\n'}$block"
+  fi
+  if [[ -f $config ]]; then
+    backup=$(mktemp "$config.backup-XXXXXX")
+    cat "$config" >"$backup"
+    echo "Backup $backup"
+  fi
+  write_file "$config" <<<"$next"
+}
+
 configure() {
   local name=$1 home="$HOME/.$1" config folder original updated backup file limit first=true
   folder="$home/turn-usage"
@@ -92,7 +128,7 @@ configure() {
       set -- claude_transcript.jq claude.sh
     else
       if [[ -e $folder/codex.py || -e $folder/codex.sh ]]; then first=false; fi
-      set -- codex.jq codex.sh
+      set -- codex.jq footer.jq codex-footer.sh codex.sh
     fi
     for file in "$@"; do write_file "$folder/$file" <"$root/$file"; done
     if [[ $name == codex && $first == true && $offline == false && ! -e $folder/budget.json ]] && command -v codex >/dev/null; then
@@ -112,6 +148,7 @@ configure() {
     fi
     write_file "$config" <<<"$updated"
   fi
+  if [[ $name == codex ]]; then configure_footer; fi
   if $remove; then echo "$name unregistered"; else echo "$name installed"; fi
 }
 

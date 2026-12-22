@@ -8,7 +8,7 @@ mkdir "$tmp/bin"
 export HOME="$tmp/home with spaces"
 unset USAGE_BAR_STYLE
 real_jq=$(command -v jq)
-for tool in bash sh cat mkdir mktemp mv rm rmdir ln chmod awk sed grep date dirname mkfifo find sleep; do
+for tool in bash sh cat mkdir mktemp mv rm rmdir ln chmod touch stat cp awk sed grep date dirname mkfifo find sleep; do
   ln -s "$(command -v "$tool")" "$tmp/bin/$tool"
 done
 export PATH="$tmp/bin"
@@ -88,6 +88,37 @@ for p in 0 1 19 20 49 50 99 100; do
   contains "$msg" "$p% left ($p / 100)"
 done
 contains "$(invoke "$codex" '{}')" unavailable
+# Codex CLI requests a thread-specific footer, while Desktop gets Stop output.
+cli_dir="$HOME/.codex/sessions/2026/01/01"
+mkdir -p "$cli_dir"
+cp "$log" "$cli_dir/rollout-demo-alpha.jsonl"
+read_footer() {
+  jq -nc --arg thread "$1" --argjson total "$2" '{
+    id:2,method:"resources/read",params:{uri:"ui://turn-usage/footer",_meta:{
+      "com.openai/codex-statusline-state":{app:{ui_extensions_version:1},thread:{
+        id:$thread,usage:{total:{total_input_tokens:$total,output_tokens:0},
+        context:{context_window_size:10000,used_tokens:1100}}}}}}}'
+}
+{
+  echo '{"id":0,"method":"initialize"}'
+  echo '{"method":"notifications/initialized"}'
+  echo '{"id":1,"method":"tools/list"}'
+  read_footer alpha 2000
+  read_footer beta 3000
+} | bash "$folder/codex-footer.sh" > "$HOME/responses"
+jq -se '
+  def tree: .result.contents[0].text|fromjson;
+  def visible: if type=="string" then . else [.children[] | visible] | join("") end;
+  length==4 and .[0].result.capabilities.resources=={} and
+  .[1].result.tools[0]._meta["openai/ui"].entrypoints==[{type:"statusline",resourceUri:"ui://turn-usage/footer"}] and
+  (.[2]|tree|.props.wrap=="wrap" and .props.rowGap==0) and
+  (.[2]|tree|visible|contains("Turn 1k tok") and contains("89% left") and contains("80% left")) and
+  (.[3]|tree|visible|contains("Session 3k tok") and (contains("Turn 1k")|not))
+' "$HOME/responses" >/dev/null || fail "Footer discovery or thread isolation"
+[[ -z $(sh -c "$codex" <<<"$(jq '.session_id="beta"' <<<"$payload")") ]] || fail "CLI Stop duplicated"
+contains "$(invoke "$codex" "$payload")" "Session 2k"
+echo 1000000000 > "$folder/footer-beta"
+contains "$(invoke "$codex" "$(jq '.session_id="beta"' <<<"$payload")")" "Session 2k"
 
 export COLUMNS=210 USAGE_BAR_STYLE=plain
 for i in 0 1 2; do

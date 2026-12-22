@@ -6,7 +6,7 @@ See how many tokens you used after each turn in **Claude Code** or **Codex**. Th
 
 ## 👀 Example
 
-Claude Code CLI refreshes a single status line as replies arrive. Narrow terminals use shorter meters and wrap whole sections. Claude Desktop shows a Stop notice when no status line is available. Codex shows the summary after each turn.
+Claude Code CLI refreshes a single status line as replies arrive. Narrow terminals use shorter meters and wrap whole sections. Claude Desktop shows a Stop notice when no status line is available. Codex CLI shows a live footer with the same icons and meters. Codex Desktop keeps the after-turn summary.
 
 <a href="docs/images/claude-code-example.png"><img src="docs/images/claude-code-example.png" width="680" alt="Claude Code CLI showing 18.2k tokens used, 95% context left and 28% budget left"></a>
 
@@ -31,6 +31,8 @@ Restart your client, approve the hook if prompted and send a short message to se
 The installer copies scripts into `~/.claude/turn-usage/` or `~/.codex/turn-usage/`. It registers a Stop hook in `~/.claude/settings.json` or `~/.codex/hooks.json` and configures Claude’s `statusLine`. It backs up existing JSON files beside the originals. Keep those backups private. When installing both, Claude runs first.
 
 The installer registers a status line for Claude Code CLI. To switch, save your settings, remove the existing top-level `statusLine` key and rerun the installer. The installer replaces its previous Python-based Codex registration automatically. Remove any unrelated legacy usage hooks separately to avoid duplicate summaries.
+
+The installer adds a local MCP provider named `turn-usage` to `~/.codex/config.toml`. Restart Codex CLI to load it. If you already selected a custom provider, your selection is preserved. Use `/statusline` to manage the footer. The provider reads the displayed thread’s usage snapshot and checks its local transcript for the latest turn. The shared Stop hook stays silent while the footer is active and resumes after ten seconds without a refresh.
 
 On the first Codex install, the installer checks account limits through `codex app-server`. This can contact the provider and take up to eight seconds. Add `--offline` to skip both the account check and automatic package installation. Both clients then require `jq` on your `PATH`.
 
@@ -99,4 +101,4 @@ Run these commands from the cloned folder.
 | Remove unchanged hook entries | `bash install.sh --remove` |
 | Test with synthetic data in a temporary home | `bash test_hooks.sh` |
 
-Restart your client after updating or removing hooks. Removal leaves scripts and local data in the two `turn-usage` directories. Delete them if you no longer need the data and restore any previous custom status line from your backup.
+Restart your client after updating or removing hooks. Removal also deletes the unchanged Codex footer configuration block. Removal leaves scripts and local data in the two `turn-usage` directories. Delete them if you no longer need the data and restore any previous custom status line from your backup.

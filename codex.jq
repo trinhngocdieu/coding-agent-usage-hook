@@ -73,7 +73,30 @@ def context:
   (.last_token_usage.total_tokens|numbers|select(. >= 0)) as $used |
   ([0,$cap-$used]|max) as $left |
   "🪟 Context \(100*$left/$cap|bar) left (\($left|tok) / \($cap|tok))";
-usage | [
+# Snapshot values are authoritative for the displayed thread. Use the local
+# rollout for the latest turn, optional pricing and individual spend limit.
+def footer_usage:
+  .params._meta["com.openai/codex-statusline-state"] as $s |
+  $s.thread.usage as $u | $u.context as $c |
+  ($ARGS.named.saved // {turn:empty_row, session:empty_row, limits:{}, info:{}}) |
+  if ($u.total.total_input_tokens|type)=="number" then
+    .session.tokens=($u.total.total_input_tokens + ($u.total.output_tokens // 0)) |
+    .session.seen=true
+  else . end |
+  if ($u.cost.total_cost_usd|type)=="number" then .session.cost=$u.cost.total_cost_usd
+  elif $ARGS.named.saved.session.seen!=true then .session.cost=null else . end |
+  if $c.context_window_size and ($c.used_tokens or $c.used_percentage) then
+    .info={model_context_window:$c.context_window_size,
+      last_token_usage:{total_tokens:($c.used_tokens // ($c.context_window_size*$c.used_percentage/100|round))}}
+  else . end |
+  (first($s.account.rate_limits[]? | select(.limit_id=="codex") | .primary_limit,.secondary_limit |
+    select(.window_minutes==300)) // null) as $window |
+  if $window then .limits.primary=$window else . end;
+if $ARGS.named.mode=="cache" then
+  usage | {turn,session,info:{model_context_window:.info.model_context_window,last_token_usage:{total_tokens:.info.last_token_usage.total_tokens}},
+    limits:{primary:.limits.primary,secondary:.limits.secondary,individual_limit:.limits.individual_limit}}
+else
+(if $ARGS.named.mode=="footer" then footer_usage else usage end) | [
   "🪙 " + (.turn|row("Turn")) + "  ·  " + (.session|row("Session")),
   (.info|context),
   (first(.limits.primary,.limits.secondary | objects | select(.window_minutes==300) | .used_percent | numbers)
@@ -82,3 +105,4 @@ usage | [
    else $snapshot | spend("Limit  "; " (snapshot)") end),
   ($budget | objects | select(.month==$month) | {limit,used:.spent,unit:"usd"} | spend("Budget "; ""))
 ] | {systemMessage:join("\n")}
+end

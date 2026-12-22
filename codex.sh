@@ -5,6 +5,15 @@ report() {
   local hook path target snapshot=null budget=null
   hook=$(cat)
   path=$(jq -er '.transcript_path | strings' <<<"$hook") || return 1
+  # MCP refreshes the visible thread once a second. A stale marker must
+  # never silence a Desktop session after a CLI closes or switches threads.
+  local id active
+  id=$(jq -r '.session_id // empty' <<<"$hook")
+  if [[ -z $id && ${path##*/} =~ ([0-9a-fA-F-]{36})\.jsonl$ ]]; then id=${BASH_REMATCH[1]}; fi
+  if [[ $id =~ ^[a-zA-Z0-9_-]{1,100}$ && -f $root/footer-$id ]]; then
+    active=$(cat "$root/footer-$id")
+    if [[ $active =~ ^[0-9]{10}$ ]] && (( $(date +%s) - active < 10 )); then return 0; fi
+  fi
   [[ -f $path && -r $path ]] || return 1
   target=$(jq -r '.turn_id // ""' <<<"$hook") || return 1
   if [[ -e $root/budget.json ]]; then

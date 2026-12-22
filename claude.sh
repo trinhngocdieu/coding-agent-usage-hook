@@ -56,7 +56,7 @@ blocks() {
   [ "$p" -lt 100 ] && [ "$filled" -ge 10 ] && filled=9
 
   if [ "$bar_style" = "emoji" ]; then
-    local palette=(🟥 🟧 🟧 🟨 🟨 🟨 🟩 🟩 🟩 🟩)
+    if [ "$p" -ge 50 ]; then on="🟩"; elif [ "$p" -ge 20 ]; then on="🟨"; else on="🟥"; fi
     off="⬜"
   elif [ "$bar_style" = "color" ]; then
     if [ "$p" -ge 50 ]; then tint=$'\033[32m'; elif [ "$p" -ge 20 ]; then tint=$'\033[33m'; else tint=$'\033[31m'; fi
@@ -64,7 +64,6 @@ blocks() {
   fi
 
   for i in {1..10}; do
-    if [ "$bar_style" = emoji ]; then on=${palette[i-1]}; fi
     if [ "$i" -le "$filled" ]; then full+="$on"; else empty+="$off"; fi
   done
   # Filled blocks and the percent take the colour; the empty blocks are dimmed.

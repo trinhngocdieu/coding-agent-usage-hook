@@ -75,8 +75,8 @@ events unknown 13 '{"primary":{"window_minutes":300,"used_percent":30},"individu
 msg=$(invoke "$codex" "$payload")
 contains "$msg" 'Turn 1k tok ‹ Session 2k tok'
 contains "$msg" '87% left (87 / 100)
-💰 Budget  🟥🟧🟧🟨🟨🟨🟩🟩⬜⬜'
-contains "$msg" '5h      🟥🟧🟧🟨🟨🟨🟩⬜⬜⬜ 70%'
+💰 Budget  🟩🟩🟩🟩🟩🟩🟩🟩⬜⬜'
+contains "$msg" '5h      🟩🟩🟩🟩🟩🟩🟩⬜⬜⬜ 70%'
 contains "$msg" '75% left ($150.00 / $200)'
 contains "$msg" '80% left ($80.00 / $100)'
 for p in 0 1 19 20 49 50 99 100; do
@@ -84,10 +84,12 @@ for p in 0 1 19 20 49 50 99 100; do
   case $p in
     0) bar=⬜⬜⬜⬜⬜⬜⬜⬜⬜⬜ ;;
     1) bar=🟥⬜⬜⬜⬜⬜⬜⬜⬜⬜ ;;
-    19|20) bar=🟥🟧⬜⬜⬜⬜⬜⬜⬜⬜ ;;
-    49|50) bar=🟥🟧🟧🟨🟨⬜⬜⬜⬜⬜ ;;
-    99) bar=🟥🟧🟧🟨🟨🟨🟩🟩🟩⬜ ;;
-    100) bar=🟥🟧🟧🟨🟨🟨🟩🟩🟩🟩 ;;
+    19) bar=🟥🟥⬜⬜⬜⬜⬜⬜⬜⬜ ;;
+    20) bar=🟨🟨⬜⬜⬜⬜⬜⬜⬜⬜ ;;
+    49) bar=🟨🟨🟨🟨🟨⬜⬜⬜⬜⬜ ;;
+    50) bar=🟩🟩🟩🟩🟩⬜⬜⬜⬜⬜ ;;
+    99) bar=🟩🟩🟩🟩🟩🟩🟩🟩🟩⬜ ;;
+    100) bar=🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩 ;;
   esac
   msg=$(invoke "$codex" "$payload")
   contains "$msg" "Context $bar"
@@ -208,8 +210,8 @@ jq -nc '
 echo '{' >>"$log"
 msg=$(invoke "$claude" "$desktop")
 contains "$msg" '🪙 Turn 24.2k tok (≈$0.054) ‹ Session 36.3k tok (≈$0.081)'
-contains "$msg" '🪟 Context 🟥🟧🟧🟨🟨🟨🟩🟩🟩⬜ 99% left (988k / 1M)
-💰 Budget  🟥🟧🟧🟨🟨🟨🟩🟩⬜⬜'
+contains "$msg" '🪟 Context 🟩🟩🟩🟩🟩🟩🟩🟩🟩⬜ 99% left (988k / 1M)
+💰 Budget  🟩🟩🟩🟩🟩🟩🟩🟩⬜⬜'
 contains "$msg" '$79.50'
 [[ $msg == 🪙* && $msg == "$(invoke "$claude" "$desktop")" && ! -e $cache/desktop.turn ]] || fail "Desktop baseline"
 echo '{"type":"assistant","message":{"usage":{"input_tokens":12,"output_tokens":1}}}' > "$log"

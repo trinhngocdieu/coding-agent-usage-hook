@@ -58,10 +58,7 @@ def bar:
   ([0,.,100] | sort | .[1] | round) as $p |
   (if $p == 0 then 0 elif $p == 100 then 10 else [1,($p/10|round),9] | sort | .[1] end) as $n |
   (if $p >= 50 then "🟩" elif $p >= 20 then "🟨" else "🟥" end) as $color |
-  # The CLI renderer consumes threshold colors and paints its own gradient.
-  "🟥🟧🟧🟨🟨🟨🟩🟩🟩🟩" as $scale |
-  ([range(10) | if . >= $n then "⬜" elif $ARGS.named.mode=="footer" then $color
-    else $scale[.:.+1] end] | join("")) + " \($p)%";
+  ([range(10) | if . < $n then $color else "⬜" end] | join("")) + " \($p)%";
 def spend($label; $suffix):
   objects | (.limit | tonumber?) as $cap | (.used | tonumber?) as $used |
   (.resets_at // .resetsAt) as $reset | (.unit // "credit") as $unit |

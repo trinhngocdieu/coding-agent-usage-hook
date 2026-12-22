@@ -23,14 +23,14 @@ bash install.sh
 
 Restart your client, approve the hook if prompted and send a short message to see the summary.
 
-**Requirements** — macOS or Linux with Bash and standard shell utilities. No Python is required. The installer skips `jq` if it’s already on your `PATH`. Otherwise, it installs `jq` through Homebrew on macOS or a supported package manager on Linux. You may be prompted for your password on Linux.
+**Requirements** — macOS or Linux with Bash and either `jq` or a supported package manager to install it automatically.
 
 <details>
 <summary>⚙️ Setup notes and backups</summary>
 
 The installer copies scripts into `~/.claude/turn-usage/` or `~/.codex/turn-usage/`. It registers a Stop hook in `~/.claude/settings.json` or `~/.codex/hooks.json` and configures Claude’s `statusLine`. It backs up existing JSON files beside the originals. Keep those backups private. When installing both, Claude runs first.
 
-The installer registers a status line for Claude Code CLI. To switch, save your settings, remove the existing top-level `statusLine` key and rerun the installer. The installer replaces its previous Python-based Codex registration automatically. Remove any unrelated legacy usage hooks separately to avoid duplicate summaries.
+The installer registers a status line for Claude Code CLI. To switch, save your settings, remove the existing top-level `statusLine` key and rerun the installer. The installer replaces its previous Codex registration automatically. Remove any unrelated legacy usage hooks separately to avoid duplicate summaries.
 
 The installer adds a local MCP provider named `turn-usage` to `~/.codex/config.toml`. Restart Codex CLI to load it. If you already selected a custom provider, your selection is preserved. Use `/statusline` to manage the footer. The provider reads the displayed thread’s usage snapshot and checks its local transcript for the latest turn. The shared Stop hook stays silent while the footer is active and resumes after ten seconds without a refresh.
 

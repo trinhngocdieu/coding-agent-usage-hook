@@ -56,14 +56,15 @@ blocks() {
   [ "$p" -lt 100 ] && [ "$filled" -ge 10 ] && filled=9
 
   if [ "$bar_style" = "emoji" ]; then
+    local palette=(🟥 🟧 🟧 🟨 🟨 🟨 🟩 🟩 🟩 🟩)
     off="⬜"
-    if [ "$p" -ge 50 ]; then on="🟩"; elif [ "$p" -ge 20 ]; then on="🟨"; else on="🟥"; fi
   elif [ "$bar_style" = "color" ]; then
     if [ "$p" -ge 50 ]; then tint=$'\033[32m'; elif [ "$p" -ge 20 ]; then tint=$'\033[33m'; else tint=$'\033[31m'; fi
     dim=$'\033[2m'; reset=$'\033[0m'
   fi
 
   for i in {1..10}; do
+    if [ "$bar_style" = emoji ]; then on=${palette[i-1]}; fi
     if [ "$i" -le "$filled" ]; then full+="$on"; else empty+="$off"; fi
   done
   # Filled blocks and the percent take the colour; the empty blocks are dimmed.
@@ -99,7 +100,7 @@ credits_line() {
     printf '%s %s %s' "$pct" "$left" "$cap"
     return
   fi
-  printf '💰 %-7s %s left ($%s / $%s)' Budget "$(blocks "$pct")" "$left" "$cap"
+  printf '💰 %s %s left ($%s / $%s)' Budget "$(blocks "$pct")" "$left" "$cap"
 }
 
 if [ "$mode" = "credits" ]; then
@@ -365,11 +366,13 @@ if [ "$mode" = statusline ]; then
   exit 0
 fi
 lines=()
-[ "${#parts[@]}" -gt 0 ] && lines+=("🪙 $(join '  ·  ' "${parts[@]}")")
-[ -n "$context" ] && lines+=("$context")
-known "$five" && lines+=("📊 $(printf '%-7s' 5h) $(blocks "$five") left$(reset_at "$five_reset" '%H:%M')")
+[ "${#parts[@]}" -gt 0 ] && lines+=("🪙 $(join ' ‹ ' "${parts[@]}")")
+meters=()
+[ -n "$context" ] && meters+=("$context")
 cr="$(credits_line)"
-[ -n "$cr" ] && lines+=("$cr")
+[ -n "$cr" ] && meters+=("$cr")
+[ "${#meters[@]}" -gt 0 ] && lines+=("$(join ' ‹ ' "${meters[@]}")")
+known "$five" && lines+=("📊 5h $(blocks "$five") left$(reset_at "$five_reset" '%H:%M')")
 [ "${#lines[@]}" -gt 0 ] || exit 0
 msg="$(join $'\n' "${lines[@]}")"
 

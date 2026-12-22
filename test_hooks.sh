@@ -64,7 +64,7 @@ events() {
 }
 events gpt-6-astra 13 '{}'
 msg=$(invoke "$codex" "$payload")
-contains "$msg" 'Turn 1k tok (≈$0.010)  ·  Session 2k tok (≈$0.020)'
+contains "$msg" 'Turn 1k tok (≈$0.010) ‹ Session 2k tok (≈$0.020)'
 contains "$msg" '70% left ($70.00 / $100) (snapshot)'
 echo '{"limit":100,"used":30,"resetsAt":1}' >"$folder/detected.json"
 [[ $(invoke "$codex" "$payload") != *snapshot* ]] || fail "Expired limit"
@@ -73,18 +73,23 @@ contains "$(invoke "$codex" "$payload")" '75% left (150.00 / 200 credits)'
 jq -n --arg month "$(date +%Y-%m)" '{month:$month,limit:100,spent:20}' > "$folder/budget.json"
 events unknown 13 '{"primary":{"window_minutes":300,"used_percent":30},"individual_limit":{"limit":200,"used":50,"unit":"usd"}}'
 msg=$(invoke "$codex" "$payload")
-contains "$msg" 'Turn 1k tok  ·  Session 2k tok'
-contains "$msg" '87% left (87 / 100)'
-contains "$msg" '5h      🟩🟩🟩🟩🟩🟩🟩⬜⬜⬜ 70%'
+contains "$msg" 'Turn 1k tok ‹ Session 2k tok'
+contains "$msg" '87% left (87 / 100) ‹ 💰 Budget 🟥🟧🟧🟨🟨🟨🟩🟩⬜⬜'
+contains "$msg" '5h 🟥🟧🟧🟨🟨🟨🟩⬜⬜⬜ 70%'
 contains "$msg" '75% left ($150.00 / $200)'
 contains "$msg" '80% left ($80.00 / $100)'
 for p in 0 1 19 20 49 50 99 100; do
   events unknown "$((100-p))" '{}'
-  color=🟩
-  if ((p<20)); then color=🟥; elif ((p<50)); then color=🟨; fi
-  if ((p==0)); then color=⬜; fi
+  case $p in
+    0) bar=⬜⬜⬜⬜⬜⬜⬜⬜⬜⬜ ;;
+    1) bar=🟥⬜⬜⬜⬜⬜⬜⬜⬜⬜ ;;
+    19|20) bar=🟥🟧⬜⬜⬜⬜⬜⬜⬜⬜ ;;
+    49|50) bar=🟥🟧🟧🟨🟨⬜⬜⬜⬜⬜ ;;
+    99) bar=🟥🟧🟧🟨🟨🟨🟩🟩🟩⬜ ;;
+    100) bar=🟥🟧🟧🟨🟨🟨🟩🟩🟩🟩 ;;
+  esac
   msg=$(invoke "$codex" "$payload")
-  contains "$msg" "Context $color"
+  contains "$msg" "Context $bar"
   contains "$msg" "$p% left ($p / 100)"
 done
 contains "$(invoke "$codex" '{}')" unavailable
@@ -201,12 +206,12 @@ jq -nc '
   (reply("d")|.isSidechain=true),(reply("e")|.sessionId="other")' >"$log"
 echo '{' >>"$log"
 msg=$(invoke "$claude" "$desktop")
-contains "$msg" '🪙 Turn 24.2k tok (≈$0.054)  ·  Session 36.3k tok (≈$0.081)'
-contains "$msg" '99% left (988k / 1M)'
+contains "$msg" '🪙 Turn 24.2k tok (≈$0.054) ‹ Session 36.3k tok (≈$0.081)'
+contains "$msg" '🪟 Context 🟥🟧🟧🟨🟨🟨🟩🟩🟩⬜ 99% left (988k / 1M) ‹ 💰 Budget 🟥🟧🟧🟨🟨🟨🟩🟩⬜⬜'
 contains "$msg" '$79.50'
 [[ $msg == 🪙* && $msg == "$(invoke "$claude" "$desktop")" && ! -e $cache/desktop.turn ]] || fail "Desktop baseline"
 echo '{"type":"assistant","message":{"usage":{"input_tokens":12,"output_tokens":1}}}' > "$log"
-contains "$(invoke "$claude" "$desktop")" 'Turn 13 tok  ·  Session 13 tok'
+contains "$(invoke "$claude" "$desktop")" 'Turn 13 tok ‹ Session 13 tok'
 echo 'bad data' >"$log"
 [[ $(invoke "$claude" "$desktop") == 💰* ]] || fail "Missing budget fallback"
 rm "$log"

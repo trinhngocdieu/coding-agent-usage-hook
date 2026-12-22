@@ -6,7 +6,7 @@ See how many tokens you used after each turn in **Claude Code** or **Codex**. Th
 
 ## 👀 Example
 
-Claude Code CLI refreshes a single status line as replies arrive. Narrow terminals use shorter meters and wrap whole sections. Claude Desktop shows a Stop notice when no status line is available. Codex CLI shows a live footer with the same icons and meters. Codex Desktop keeps the after-turn summary.
+Claude Code CLI refreshes a single status line as replies arrive. Narrow terminals use shorter meters and wrap whole sections. Claude Desktop shows a Stop notice when no status line is available. Codex CLI shows a live footer with the same icons and meters. Codex Desktop keeps the after-turn summary. Both desktop apps use colored squares in plain-text notices, with context and budget side by side when space allows.
 
 <a href="docs/images/claude-code-example.png"><img src="docs/images/claude-code-example.png" width="680" alt="Claude Code CLI showing 18.2k tokens used, 95% context left and 28% budget left"></a>
 

@@ -58,7 +58,10 @@ def bar:
   ([0,.,100] | sort | .[1] | round) as $p |
   (if $p == 0 then 0 elif $p == 100 then 10 else [1,($p/10|round),9] | sort | .[1] end) as $n |
   (if $p >= 50 then "🟩" elif $p >= 20 then "🟨" else "🟥" end) as $color |
-  ([range(10) | if . < $n then $color else "⬜" end]|join("")) + " \($p)%";
+  # The CLI renderer consumes threshold colors and paints its own gradient.
+  "🟥🟧🟧🟨🟨🟨🟩🟩🟩🟩" as $scale |
+  ([range(10) | if . >= $n then "⬜" elif $ARGS.named.mode=="footer" then $color
+    else $scale[.:.+1] end] | join("")) + " \($p)%";
 def spend($label; $suffix):
   objects | (.limit | tonumber?) as $cap | (.used | tonumber?) as $used |
   (.resets_at // .resetsAt) as $reset | (.unit // "credit") as $unit |
@@ -104,5 +107,14 @@ else
   (if .limits.individual_limit != null then .limits.individual_limit | spend("Limit  "; "")
    else $snapshot | spend("Limit  "; " (snapshot)") end),
   ($budget | objects | select(.month==$month) | {limit,used:.spent,unit:"usd"} | spend("Budget "; ""))
-] | {systemMessage:join("\n")}
+] | if $ARGS.named.mode=="footer" then {systemMessage:join("\n")}
+else
+  # Pair context with budget, keeping additional account limits separate.
+  (.[1:] | map(gsub("  +";" "))) as $meters |
+  def main_meter: startswith("🪟") or startswith("💰 Budget");
+  [ (.[0] | sub("  ·  ";" ‹ ")),
+    ($meters | map(select(main_meter)) | join(" ‹ ")),
+    ($meters | map(select(main_meter|not)) | join(" ‹ "))
+  ] | {systemMessage:(map(select(length>0)) | join("\n"))}
+end
 end

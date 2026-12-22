@@ -1,15 +1,9 @@
 #!/bin/bash
 # Shows Claude usage after each turn, compactly, with emoji bars.
 #
-#   claude.sh statusline   Called by the status line. Claude Code only hands the
-#                         usage numbers (cost, tokens, context window, 5-hour
-#                         plan limits) to the status line, so this
-#                         mode saves them per session and prints a one-line
-#                         summary.
-#   claude.sh credits ...  Set or show the monthly usage-credits estimate (see below).
-#   claude.sh stop         Called by the Stop hook after each turn. Reads the
-#                         saved numbers or falls back to transcript usage:
-#                         turn and session, then context and budget bars.
+#   claude.sh statusline   Render the live CLI summary and cache usage.
+#   claude.sh stop         Finalize CLI accounting silently, or notify Desktop.
+#   claude.sh credits      Set or show the monthly estimate.
 #
 # Reads the hook/status-line JSON on stdin. Needs jq.
 
@@ -85,7 +79,13 @@ credits_line() {
     | select((.used_usd | type) == "number" and .used_usd >= 0)
     | select((.limit_usd | type) == "number" and .limit_usd > 0)
     | [.used_usd, .limit_usd] | @tsv' "$cache" 2>/dev/null)"
-  [ -n "$source" ] || source="$(credits_now)" || return
+  if [ -z "$source" ]; then
+    source="$(credits_now)" || return
+    # Include the live turn before Stop records it in the local ledger.
+    if known "$pending"; then
+      source="$(awk -v delta="$pending" '{printf "%.9f\t%s", $1+delta, $2}' <<<"$source")"
+    fi
+  fi
   IFS=$'\t' read -r spent limit <<<"$source"
   [ -n "$limit" ] || return
   IFS=$'\t' read -r left pct cap <<<"$(awk -v s="$spent" -v l="$limit" 'BEGIN {
@@ -201,22 +201,16 @@ if [ "$mode" = "statusline" ]; then
     rate_limits: ((.rate_limits | {five_hour} | map_values({used_percentage, resets_at}))
       + {spend_limit: (.rate_limits.spend_limit | {period, used_usd, limit_usd, resets_at})})
   }' <<<"$input" >"$cache.tmp" && mv "$cache.tmp" "$cache" || exit 0
-  # First sighting of this session: remember where the first measured turn starts.
-  [ -f "$baseline" ] || stats <<<"$input" >"$baseline"
-  IFS=$'\t' read -r ctx ctx_tokens_left capacity five _ <<<"$(extract <<<"$input")"
-  parts=()
-  known "$ctx" && parts+=("🪟 Context ${ctx}% $(context_suffix)")
-  known "$five" && parts+=("⏱️ ${five}% left")
-  [ "${#parts[@]}" -gt 0 ] && printf '%s\n' "$(join '  ·  ' "${parts[@]}")"
-  exit 0
+  if [ ! -s "$baseline" ]; then
+    stats <<<"$input" >"$baseline"
+  fi
+else
+  find "$cache_dir" -type f -mtime +7 -delete 2>/dev/null
+  # Let the debounced status line deliver the last sample.
+  sleep 0.4
 fi
 
-# ---- stop mode ----
-find "$cache_dir" -type f -mtime +7 -delete 2>/dev/null
-
-# Give the status line a moment to save the numbers from the final reply.
-sleep 0.4
-
+pending="-"
 ctx="-"; five="-"; five_reset="-"
 cost="-"; tin="-"; tout="-"
 if [ -s "$cache" ]; then
@@ -226,7 +220,7 @@ fi
 
 # Keep transcript estimates separate from the CLI baseline and spending ledger.
 fallback=""
-if ! known "$tin" && ! known "$cost" && ! known "$ctx"; then
+if [ "$mode" = stop ] && [ ! -s "$cache" ]; then
   transcript="$(jq -r '.transcript_path // empty' <<<"$input" 2>/dev/null)"
   if [[ $transcript == *.jsonl && -f $transcript && -r $transcript ]]; then
     fallback="$(jq -Rnr --arg sid "$sid" -f "$(dirname "$0")/claude_transcript.jq" <"$transcript" 2>/dev/null)"
@@ -245,16 +239,29 @@ if [ -n "$fallback" ]; then
   parts+=("$(spend 'Turn' "$turn_cost" "$turn_in" "$turn_out")")
   parts+=("$(spend 'Session' "$cost" "$tin" "$tout")")
 elif known "$cost" || known "$tin"; then
-  if [ -s "$baseline" ]; then
-    IFS=$'\t' read -r pcost ptin ptout <"$baseline"
+  # Keep the last completed delta with its endpoint. Refreshes without a
+  # new model response must neither clear Turn nor charge the ledger again.
+  IFS=$'\t' read -r pcost ptin ptout turn_cost turn_in turn_out <"$baseline"
+  if [[ $cost != "$pcost" || $tin != "$ptin" || $tout != "$ptout" ]]; then
     turn_cost="$(minus "$cost" "$pcost")"
-    parts+=("$(spend 'Turn' "$turn_cost" "$(minus "$tin" "$ptin")" "$(minus "$tout" "$ptout")")")
-    [ -s "$credits_conf" ] && known "$turn_cost" && awk -v c="$turn_cost" 'BEGIN { exit !(c > 0) }' &&
-      printf '%s\t%s\n' "$(date +%s)" "$turn_cost" >>"$ledger"
+    turn_in="$(minus "$tin" "$ptin")"
+    turn_out="$(minus "$tout" "$ptout")"
+    if [ "$mode" = stop ]; then
+      if [ -s "$credits_conf" ] && known "$turn_cost" && awk -v c="$turn_cost" 'BEGIN { exit !(c > 0) }'; then
+        printf '%s\t%s\n' "$(date +%s)" "$turn_cost" >>"$ledger"
+      fi
+      printf '%s\t%s\t%s\t%s\t%s\t%s\n' "$cost" "$tin" "$tout" "$turn_cost" "$turn_in" "$turn_out" >"$baseline.tmp" &&
+        mv "$baseline.tmp" "$baseline"
+    else
+      pending="$turn_cost"
+    fi
+  fi
+  if [ -n "$turn_cost" ]; then
+    parts+=("$(spend 'Turn' "$turn_cost" "$turn_in" "$turn_out")")
   fi
   parts+=("$(spend 'Session' "$cost" "$tin" "$tout")")
-  printf '%s\t%s\t%s\n' "$cost" "$tin" "$tout" >"$baseline"
 fi
+if [ "$mode" = stop ] && [ -s "$cache" ]; then exit 0; fi
 lines=()
 [ "${#parts[@]}" -gt 0 ] && lines+=("🪙 $(join '  ·  ' "${parts[@]}")")
 [ -n "$context" ] && lines+=("$context")
@@ -264,8 +271,8 @@ cr="$(credits_line)"
 [ "${#lines[@]}" -gt 0 ] || exit 0
 msg="$(join $'\n' "${lines[@]}")"
 
-# Desktop prefixes a blank first line with an extra "Stop says:".
-if [ -z "$fallback" ] && [ -s "$cache" ]; then
-  msg=$'\n'"$msg"
+if [ "$mode" = statusline ]; then
+  printf '%s\n' "$msg"
+else
+  jq -cn --arg m "$msg" '{systemMessage: $m}'
 fi
-jq -cn --arg m "$msg" '{systemMessage: $m}'

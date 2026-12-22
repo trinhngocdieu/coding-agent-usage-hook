@@ -6,11 +6,11 @@ See how many tokens you used after each turn in **Claude Code** or **Codex**. Th
 
 ## 👀 Example
 
-The summary appears after each turn. Available details depend on your client.
+Claude Code CLI refreshes the full summary below the prompt as replies arrive. Claude Desktop shows a Stop notice when no status line is available. Codex shows the summary after each turn.
 
 <a href="docs/images/claude-code-example.png"><img src="docs/images/claude-code-example.png" width="680" alt="Claude Code CLI showing 18.2k tokens used, 95% context left and 28% budget left"></a>
 
-This edited example shows a turn that used **18.2k tokens**, with **95% context** and **28% budget** remaining.
+This illustration uses the earlier Stop layout and shows a turn that used **18.2k tokens**, with **95% context** and **28% budget** remaining.
 
 <a id="install"></a>
 ## 🚀 Install

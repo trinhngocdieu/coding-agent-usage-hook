@@ -92,9 +92,11 @@ contains "$(invoke "$codex" '{}')" unavailable
 for i in 0 1 2; do
   data=$(jq -nc --argjson i "$i" '{session_id:"demo",private:"omit",cost:{total_cost_usd:($i/10)},
     context_window:{total_input_tokens:($i*100),total_output_tokens:($i*10),used_percentage:25}}')
-  contains "$(sh -c "$status" <<<"$data")" "Context 75% left"
+  msg=$(sh -c "$status" <<<"$data")
+  contains "$msg" "75% left"
   if ((i>0)); then
-    msg=$(invoke "$claude" "$data")
+    [[ -z $(sh -c "$claude" <<<"$data") ]] || fail "Duplicate CLI notice"
+    [[ $(sh -c "$status" <<<"$data") == "$msg" ]] || fail "Turn lost on refresh"
     contains "$msg" 'Turn 110 tok (≈$0.100)'
   fi
 done
@@ -104,7 +106,8 @@ if grep -q omit "$cache/demo.json"; then fail "Private field cached"; fi
 sample() {
   data=$(jq -c "$1" <<<"$data")
   line=$(sh -c "$status" <<<"$data")
-  msg=$(invoke "$claude" "$data")
+  msg=$line
+  [[ -z $(sh -c "$claude" <<<"$data") ]] || fail "Duplicate CLI notice"
 }
 sample '.rate_limits.spend_limit={period:"monthly",used_usd:25,limit_usd:100}'
 contains "$msg" '75% left ($75.00 / $100)'
@@ -127,6 +130,14 @@ sample '.context_window += {context_window_size:100,total_input_tokens:101} | .r
 contains "$msg" '0% left (0 / 100)'
 contains "$msg" '0% left ($0.00 / $99.50)'
 
+# Multiple status refreshes and repeated Stop calls charge a turn only once.
+data=$(jq -c 'del(.rate_limits) | .cost.total_cost_usd=0.7' <<<"$data")
+live=$(sh -c "$status" <<<"$data")
+contains "$live" '$79.50'
+for i in 1 2; do
+  [[ -z $(sh -c "$claude" <<<"$data") ]] || fail "Duplicate CLI notice"
+  [[ $(sh -c "$status" <<<"$data") == "$live" ]] || fail "Unstable budget"
+done
 desktop=$(jq -nc --arg path "$log" '{session_id:"desktop", transcript_path:$path}')
 jq -nc '
   def prompt: {type:"user",message:{content:"hi"}};
@@ -141,7 +152,7 @@ echo '{' >>"$log"
 msg=$(invoke "$claude" "$desktop")
 contains "$msg" '🪙 Turn 24.2k tok (≈$0.054)  ·  Session 36.3k tok (≈$0.081)'
 contains "$msg" '99% left (988k / 1M)'
-contains "$msg" '$80.00'
+contains "$msg" '$79.50'
 [[ $msg == 🪙* && $msg == "$(invoke "$claude" "$desktop")" && ! -e $cache/desktop.turn ]] || fail "Desktop baseline"
 echo '{"type":"assistant","message":{"usage":{"input_tokens":12,"output_tokens":1}}}' > "$log"
 contains "$(invoke "$claude" "$desktop")" 'Turn 13 tok  ·  Session 13 tok'

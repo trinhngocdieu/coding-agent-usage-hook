@@ -8,9 +8,9 @@ See how many tokens you used after each turn in **Claude Code** or **Codex**. Th
 
 **Claude Code CLI**, **Codex desktop**, and **Codex CLI** all show the same usage summary after each turn.
 
-<a href="docs/images/codex-cli.png"><img src="docs/images/codex-cli-summary.png" width="600" alt="Codex CLI showing 18.2k tokens used this turn, 93% context left and 14% budget left"></a>
+<a href="docs/images/claude-code-example.png"><img src="docs/images/claude-code-example.png" width="680" alt="Claude Code CLI showing 18.2k tokens used, 95% context left and 28% budget left"></a>
 
-In this example, the turn used **18.2k tokens**, leaving **93% of the context window** and **14% of the budget** ($69.05 of $500).
+This edited example shows a turn that used **18.2k tokens**, with **95% context** and **28% budget** remaining.
 
 <a id="install"></a>
 ## 🚀 Install

@@ -91,7 +91,7 @@ credits_line() {
   IFS=$'\t' read -r left pct <<<"$(awk -v s="$spent" -v l="$limit" 'BEGIN {
     left = l - s; if (left < 0) left = 0
     printf "%.2f\t%d\n", left, (l > 0) ? left * 100 / l : 0 }')"
-  printf '💰 Monthly snapshot  ·  %s left (≈$%s)' "$(blocks "$pct")" "$left"
+  printf '💰 %-7s %s left (≈$%s)' Budget "$(blocks "$pct")" "$left"
 }
 
 if [ "$mode" = "credits" ]; then
@@ -226,7 +226,7 @@ fi
 lines=()
 [ "${#parts[@]}" -gt 0 ] && lines+=("🔹 $(join '  ·  ' "${parts[@]}")")
 [ -n "$context" ] && lines+=("$context")
-known "$five" && lines+=("📊 5h $(blocks "$five") left$(reset_at "$five_reset" '%H:%M')")
+known "$five" && lines+=("📊 $(printf '%-7s' 5h) $(blocks "$five") left$(reset_at "$five_reset" '%H:%M')")
 cr="$(credits_line)"
 [ -n "$cr" ] && lines+=("$cr")
 [ "${#lines[@]}" -gt 0 ] || exit 0

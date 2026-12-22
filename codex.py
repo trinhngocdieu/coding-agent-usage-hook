@@ -110,8 +110,8 @@ def spend_line(cap, snapshot=False):
     if unit not in ("usd", "credit"):
         return None
     amount = f"${remaining:.2f}" if unit == "usd" else f"{remaining:.2f} credits"
-    label = "Limit snapshot" if snapshot else "Spend limit"
-    return f"💰 {label}  ·  {percent_bar(100 * (remaining / limit))} left ({amount})"
+    suffix = " (snapshot)" if snapshot else ""
+    return f"💰 {'Limit':<7} {percent_bar(100 * (remaining / limit))} left ({amount}){suffix}"
 
 
 def percent_bar(value):
@@ -136,7 +136,7 @@ def report(info, limits, token_rows):
     for window in windows:
         if window.get("window_minutes") == 300 and window.get("used_percent") is not None:
             left = max(0, min(100, 100 - window["used_percent"]))
-            details.append(f"5h {percent_bar(left)}")
+            details.append(f"{'5h':<7} {percent_bar(left)}")
             break
 
     if details:
@@ -162,7 +162,7 @@ def report(info, limits, token_rows):
     except (ValueError, TypeError, KeyError, OSError, OverflowError):
         return "\n".join(lines)
     percent = max(0, min(100, round(100 * remaining / monthly_cap)))
-    lines.append(f"💰 Monthly snapshot  ·  {percent_bar(percent)} left (≈${remaining:.2f})")
+    lines.append(f"💰 {'Budget':<7} {percent_bar(percent)} left (≈${remaining:.2f})")
     return "\n".join(lines)
 
 

@@ -11,7 +11,7 @@ When pricing is available, the hook also shows estimated costs.
 ```text
 🔹 Turn 8.2k tok (≈$0.061)  ·  Session 42k tok (≈$0.284)
 📊 Context 🟩🟩🟩🟩🟩🟩🟩🟩⬜⬜ 81% left
-💰 Monthly snapshot  ·  🟩🟩🟩🟩🟩🟩🟩🟩⬜⬜ 80% left (≈$80.00)
+💰 Budget  🟩🟩🟩🟩🟩🟩🟩🟩⬜⬜ 80% left (≈$80.00)
 ```
 
 ## Install

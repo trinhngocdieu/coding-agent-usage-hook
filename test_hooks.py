@@ -63,7 +63,7 @@ echo '{"id":1,"result":{"rateLimits":{"individualLimit":{"limit":"100","used":"3
     transcript.write_text("".join(json.dumps(e) + "\n" for e in events))
     payload = {"transcript_path": str(transcript), "turn_id": "2"}
     msg = invoke(hooks, payload)
-    assert "Turn 1k tok (≈$0.010)" in msg and "Session 2k" in msg and "Monthly" not in msg, msg
+    assert "Turn 1k tok (≈$0.010)" in msg and "Session 2k" in msg and "Budget" not in msg, msg
     assert "70% left ($70.00)" in msg, msg
     (home / ".codex/turn-usage/detected.json").write_text('{"limit":"100","used":"30","resetsAt":1}')
     events[5]["payload"]["rate_limits"] = {"individual_limit": {"limit":"200","used":"50"}}
@@ -79,14 +79,14 @@ echo '{"id":1,"result":{"rateLimits":{"individualLimit":{"limit":"100","used":"3
     assert msg.splitlines() == [
         "🔹 Turn 1k tok  ·  Session 2k tok",
         "📊 Context 🟩🟩🟩🟩🟩🟩🟩🟩🟩⬜ 87% left",
-        "💰 Monthly snapshot  ·  🟩🟩🟩🟩🟩🟩🟩🟩⬜⬜ 80% left (≈$80.00)",
+        "💰 Budget  🟩🟩🟩🟩🟩🟩🟩🟩⬜⬜ 80% left (≈$80.00)",
     ], msg
     limits = events[5]["payload"]["rate_limits"]
     limits["primary"] = {"window_minutes": 300, "used_percent": 30}
     limits["individual_limit"] = {"limit": "200", "used": "50", "unit": "usd"}
     transcript.write_text("".join(json.dumps(e) + "\n" for e in events))
     msg = invoke(hooks, payload)
-    assert "5h 🟩🟩🟩🟩🟩🟩🟩⬜⬜⬜ 70%" in msg and "92%" not in msg and "80% left (≈$80.00)" in msg, msg
+    assert "5h      🟩🟩🟩🟩🟩🟩🟩⬜⬜⬜ 70%" in msg and "92%" not in msg and "80% left (≈$80.00)" in msg, msg
     for percent, color in [(19, "🟥"), (20, "🟨"), (49, "🟨"), (50, "🟩")]:
         events[5]["payload"]["info"]["last_token_usage"]["total_tokens"] = 100 - percent
         transcript.write_text("".join(json.dumps(e) + "\n" for e in events))
@@ -111,7 +111,7 @@ echo '{"id":1,"result":{"rateLimits":{"individualLimit":{"limit":"100","used":"3
         "",  # Claude prints "Stop says:" before the message.
         "🔹 Turn 0 tok (≈$0.000)  ·  Session 220 tok (≈$0.200)",
         "📊 Context 🟩🟩🟩🟩🟩🟩🟩🟩⬜⬜ 75% left",
-        "💰 Monthly snapshot  ·  🟩🟩🟩🟩🟩🟩🟩🟩⬜⬜ 75% left (≈$75.00)",
+        "💰 Budget  🟩🟩🟩🟩🟩🟩🟩🟩⬜⬜ 75% left (≈$75.00)",
     ], monthly
     data["context_window"]["used_percentage"] = 85
     data["rate_limits"]["spend_limit"]["used_usd"] = 73
@@ -120,7 +120,7 @@ echo '{"id":1,"result":{"rateLimits":{"individualLimit":{"limit":"100","used":"3
     assert "🟥🟥⬜⬜⬜⬜⬜⬜⬜⬜ 15%" in low and "🟨🟨🟨⬜⬜⬜⬜⬜⬜⬜ 27%" in low, low
     data["rate_limits"]["spend_limit"]["period"] = "weekly"
     invoke(settings, data, True)
-    assert "Monthly" not in invoke(settings, data)
+    assert "Budget" not in invoke(settings, data)
     run(["bash", str(home / ".claude/turn-usage/claude.sh"), "credits", "20", "100"])
     assert "$80.00" in invoke(settings, data)
     run(install + ["--remove"])

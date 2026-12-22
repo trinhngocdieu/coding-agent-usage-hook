@@ -6,11 +6,11 @@ See how many tokens you used after each turn in **Claude Code** or **Codex**. Th
 
 ## 👀 Example
 
-Claude Code CLI refreshes a single status line as replies arrive. Narrow terminals use shorter meters and wrap whole sections. Claude Desktop shows a Stop notice when no status line is available. Codex CLI shows a live footer with the same icons and meters. Codex Desktop keeps the after-turn summary. Desktop notices show Context and Budget on separate lines. Each bar uses one color based on the percentage left — 🟩 green at 50% or above, 🟨 yellow at 20–49%, and 🟥 red below 20%.
+The red box highlights the **Codex CLI status line**. This turn used **18.3k tokens**, bringing the session total to **36.6k**. The bars show **93% context** and **94% budget** remaining.
 
-<a href="docs/images/claude-code-example.png"><img src="docs/images/claude-code-example.png" width="680" alt="Claude Code CLI showing 18.2k tokens used, 95% context left and 28% budget left"></a>
+<a href="docs/images/codex-status-line.png"><img src="docs/images/codex-status-line.png" width="850" alt="Codex CLI with a red outline around the usage row below the prompt, showing 18.3k turn tokens, 36.6k session tokens, 93% context and 94% budget remaining"></a>
 
-This illustration uses the earlier Stop layout and shows a turn that used **18.2k tokens**, with **95% context** and **28% budget** remaining.
+Claude Code CLI shows a similar live status line. In the desktop apps, after-turn notices show Context and Budget on separate lines. Each desktop bar uses one color based on the percentage left — 🟩 green at 50% or above, 🟨 yellow at 20–49%, and 🟥 red below 20%.
 
 <a id="install"></a>
 ## 🚀 Install

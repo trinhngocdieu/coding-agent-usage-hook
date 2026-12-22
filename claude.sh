@@ -8,7 +8,7 @@
 #                         summary.
 #   claude.sh credits ...  Set or show the monthly usage-credits estimate (see below).
 #   claude.sh stop         Called by the Stop hook after each turn. Reads the
-#                         saved numbers and shows them as a message:
+#                         saved numbers or falls back to transcript usage:
 #                         turn and session, then context and budget bars.
 #
 # Reads the hook/status-line JSON on stdin. Needs jq.
@@ -224,12 +224,24 @@ if [ -s "$cache" ]; then
   IFS=$'\t' read -r cost tin tout <<<"$(stats <"$cache")"
 fi
 
+# Keep transcript estimates separate from the CLI baseline and spending ledger.
+fallback=""
+if ! known "$tin" && ! known "$cost" && ! known "$ctx"; then
+  fallback="$(python3 "$(dirname "$0")/claude_transcript.py" <<<"$input" 2>/dev/null)"
+  if [ -n "$fallback" ]; then
+    IFS=$'\t' read -r turn_cost turn_in turn_out cost tin tout ctx ctx_tokens_left capacity <<<"$fallback"
+  fi
+fi
+
 context=""
 if known "$ctx"; then
   context="🪟 Context $(blocks "$ctx") $(context_suffix)"
 fi
 parts=()
-if known "$cost" || known "$tin"; then
+if [ -n "$fallback" ]; then
+  parts+=("$(spend 'Turn' "$turn_cost" "$turn_in" "$turn_out")")
+  parts+=("$(spend 'Session' "$cost" "$tin" "$tout")")
+elif known "$cost" || known "$tin"; then
   if [ -s "$baseline" ]; then
     IFS=$'\t' read -r pcost ptin ptout <"$baseline"
     turn_cost="$(minus "$cost" "$pcost")"
@@ -249,4 +261,8 @@ cr="$(credits_line)"
 [ "${#lines[@]}" -gt 0 ] || exit 0
 msg="$(join $'\n' "${lines[@]}")"
 
-jq -cn --arg m "$msg" '{systemMessage: "\n" + $m}'
+# Desktop prefixes a blank first line with an extra "Stop says:".
+if [ -z "$fallback" ] && [ -s "$cache" ]; then
+  msg=$'\n'"$msg"
+fi
+jq -cn --arg m "$msg" '{systemMessage: $m}'

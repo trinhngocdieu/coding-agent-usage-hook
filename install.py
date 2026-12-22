@@ -105,6 +105,9 @@ def configure(client, remove, detect=True):
             stops.append(stop)
         folder.mkdir(mode=0o700, parents=True, exist_ok=True)
         first_install = not script.exists()
+        if claude:
+            helper = ROOT / "claude_transcript.py"
+            write(folder / helper.name, helper.read_bytes())
         write(script, (ROOT / script.name).read_bytes())
         if first_install and not claude and detect:
             detect_codex(folder)

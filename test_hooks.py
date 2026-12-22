@@ -145,6 +145,33 @@ echo '{"id":1,"result":{"rateLimits":{"individualLimit":{"limit":"100","used":"3
     invoke(settings, data, True)
     empty = invoke(settings, data)
     assert "0% left (0 / 100)" in empty and "0% left ($0.00 / $99.50)" in empty, empty
+    # No status line on Desktop. Count tool calls but not duplicate blocks.
+    log = home / "desktop.jsonl"
+    desktop = {"session_id": "desktop", "transcript_path": str(log)}
+    prompt = {"type": "user", "message": {"content": "hello"}}
+    def reply(key, model="claude-fable-5-2"):
+        return {"type": "assistant", "sessionId": "desktop", "message": {
+            "id": key, "model": model, "usage": {
+                "input_tokens": 1000, "output_tokens": 100, "cache_read_input_tokens": 10000,
+                "cache_creation_input_tokens": 1000, "cache_creation": {
+                    "ephemeral_1h_input_tokens": 500, "ephemeral_5m_input_tokens": 500}}}}
+
+    rows = [prompt, reply("a"), prompt, reply("b"), reply("b"),
+            {"type": "user", "message": {"content": [{"type": "tool_result"}]}},
+            reply("c"), dict(reply("d"), isSidechain=True), dict(reply("e"), sessionId="other")]
+    log.write_text("".join(json.dumps(row) + "\n" for row in rows) + "{")
+    message = invoke(settings, desktop)
+    assert message.startswith("🪙 Turn 24.2k tok (≈$0.054)  ·  Session 36.3k tok (≈$0.081)"), message
+    assert "99% left (988k / 1M)" in message and "$80.00" in message
+    assert invoke(settings, desktop) == message
+    assert not (home / ".claude/turn-usage/cache/desktop.turn").exists()
+    log.write_text(json.dumps(reply("z", "unknown")))
+    assert invoke(settings, desktop).startswith("🪙 Turn 12.1k tok  ·  Session 12.1k tok\n💰")
+    log.write_text("bad data")
+    assert invoke(settings, desktop).startswith("💰")
+    log.unlink()
+    assert invoke(settings, desktop).startswith("💰")
+    assert invoke(settings, dict(desktop, session_id="demo")).startswith("\n🪙")
     run(install + ["--remove"])
     assert read(settings) == existing and read(hooks) == {}
     print("Passed")

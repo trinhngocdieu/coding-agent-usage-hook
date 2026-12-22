@@ -108,6 +108,7 @@ echo '{"id":1,"result":{"rateLimits":{"individualLimit":{"limit":"100","used":"3
     assert "92%" not in invoke(settings, data, True)
     monthly = invoke(settings, data)
     assert monthly.splitlines() == [
+        "",  # Claude prints "Stop says:" before the message.
         "🔹 Turn 0 tok (≈$0.000)  ·  Session 220 tok (≈$0.200)",
         "📊 Context 🟩🟩🟩🟩🟩🟩🟩🟩⬜⬜ 75% left",
         "💰 Monthly snapshot  ·  🟩🟩🟩🟩🟩🟩🟩🟩⬜⬜ 75% left (≈$75.00)",

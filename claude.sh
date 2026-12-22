@@ -232,4 +232,4 @@ cr="$(credits_line)"
 [ "${#lines[@]}" -gt 0 ] || exit 0
 msg="$(join $'\n' "${lines[@]}")"
 
-jq -cn --arg m "$msg" '{systemMessage: $m}'
+jq -cn --arg m "$msg" '{systemMessage: "\n" + $m}'

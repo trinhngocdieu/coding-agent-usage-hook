@@ -5,6 +5,7 @@ import os
 import shutil
 import tempfile
 import subprocess
+import sys
 import threading
 import time
 from pathlib import Path
@@ -65,6 +66,41 @@ def detect_codex(folder):
     print("Codex limit unavailable. The hook will check each turn.")
 
 
+def ensure_jq(offline):
+    if shutil.which("jq"):
+        return
+    if offline:
+        raise SystemExit("Offline installation requires jq on PATH. Install jq or retry without --offline.")
+
+    commands = {
+        "darwin": [["brew", "install", "jq"]],
+        "linux": [
+            ["apt-get", "install", "-y", "jq"],
+            ["dnf", "install", "-y", "jq"],
+            ["yum", "install", "-y", "jq"],
+            ["pacman", "-S", "--needed", "--noconfirm", "jq"],
+            ["apk", "add", "jq"],
+            ["zypper", "--non-interactive", "install", "jq"],
+            ["brew", "install", "jq"],
+        ],
+    }
+    command = next((cmd for cmd in commands.get(sys.platform, []) if shutil.which(cmd[0])), None)
+    retry = "Install jq, make sure it is on PATH, then rerun bash install.sh."
+    if not command:
+        raise SystemExit("No supported package manager found. " + retry)
+    if command[0] != "brew" and os.geteuid() != 0:
+        if not shutil.which("sudo"):
+            raise SystemExit("Installing jq requires administrator privileges. " + retry)
+        command = ["sudo", *command]
+    print("Installing missing Claude Code dependency:", *command, flush=True)
+    try:
+        subprocess.run(command, check=True)
+    except (OSError, subprocess.CalledProcessError):
+        raise SystemExit("Could not install jq. " + retry)
+    if not shutil.which("jq"):
+        raise SystemExit(retry)
+
+
 def configure(client, remove, detect=True):
     claude = client == "claude"
     home = Path.home() / ("." + client)
@@ -97,10 +133,9 @@ def configure(client, remove, detect=True):
         if legacy in json.dumps(stops):
             raise SystemExit(f"Existing usage hook in {config}. Remove its Stop entry before migrating.")
         if claude:
-            if not shutil.which("jq"):
-                raise SystemExit("Install jq first.")
             if settings.setdefault("statusLine", status) != status:
                 raise SystemExit(f"Existing statusLine in {config}. See README before changing it.")
+            ensure_jq(offline=not detect)
         if stop not in stops:
             stops.append(stop)
         folder.mkdir(mode=0o700, parents=True, exist_ok=True)
@@ -124,7 +159,7 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("client", nargs="?", default="both", choices=["codex", "claude", "both"])
     parser.add_argument("--remove", action="store_true")
-    parser.add_argument("--offline", action="store_true", help="Skip the Codex account lookup")
+    parser.add_argument("--offline", action="store_true", help="Skip jq installation and the Codex account lookup")
     args = parser.parse_args()
     for name in (["claude", "codex"] if args.client == "both" else [args.client]):
         configure(name, args.remove, not args.offline)

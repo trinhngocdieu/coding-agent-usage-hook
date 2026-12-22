@@ -23,7 +23,7 @@ bash install.sh
 
 Restart your client, approve the hook if prompted and send a short message to see the summary.
 
-**Requirements** — macOS or Linux with Bash, Python 3.9+ and `jq` on your `PATH`. On macOS, you can install `jq` with `brew install jq`.
+**Requirements** — macOS or Linux with Bash and Python 3.9+. The installer skips `jq` if it’s already on your `PATH`. Otherwise, it installs `jq` through Homebrew on macOS or a supported package manager on Linux. You may be prompted for your password on Linux.
 
 <details>
 <summary>⚙️ Setup notes and backups</summary>
@@ -32,7 +32,7 @@ The installer copies scripts into `~/.claude/turn-usage/` or `~/.codex/turn-usag
 
 The installer registers a status line for Claude Code CLI. To switch, save your settings, remove the existing top-level `statusLine` key and rerun the installer. Remove any older usage hook from the Stop list to avoid duplicate summaries.
 
-On the first Codex install, the installer checks account limits through `codex app-server`. This can contact the provider and take up to eight seconds. Add `--offline` to skip the check.
+On the first Codex install, the installer checks account limits through `codex app-server`. This can contact the provider and take up to eight seconds. Add `--offline` to skip both the account check and automatic package installation. Claude Code then requires `jq` on your `PATH`.
 
 </details>
 

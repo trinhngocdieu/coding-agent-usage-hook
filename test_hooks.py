@@ -1,11 +1,15 @@
 """Smoke tests with synthetic events and an isolated home."""
 import json
 import os
+import shutil
 import subprocess
 import tempfile
 from datetime import date
 from pathlib import Path
 
+
+if not shutil.which("jq"):
+    raise SystemExit("Tests need jq installed. No packages will be installed during tests.")
 
 with tempfile.TemporaryDirectory() as tmp:
     home = Path(tmp)
@@ -21,6 +25,33 @@ with tempfile.TemporaryDirectory() as tmp:
 
     env.pop("USAGE_BAR_STYLE", None)
     install = ["bash", "install.sh"]
+    # Isolate package discovery from the host and simulate jq becoming available.
+    package_home = home / "package-home"
+    tools = package_home / "tools"
+    tools.mkdir(parents=True)
+    env["HOME"] = str(package_home)
+    for name in ("bash", "python3", "dirname"):
+        (tools / name).symlink_to(shutil.which(name))
+    brew = tools / "brew"
+    brew.write_text("""#!/bin/sh
+echo "$@" >> "$HOME/packages"
+echo '#!/bin/sh' > "$HOME/tools/jq"
+/bin/chmod +x "$HOME/tools/jq"
+""")
+    brew.chmod(0o700)
+    original_path = env["PATH"]
+    env["PATH"] = str(tools)
+    run(install + ["claude", "--offline"], success=False)
+    run(install + ["claude", "--remove"])
+    run(install + ["codex", "--offline"])
+    run(install + ["codex", "--remove"])
+    assert not (package_home / "packages").exists()
+    run(install + ["claude"])
+    run(install + ["claude"])
+    assert (package_home / "packages").read_text().splitlines() == ["install jq"]
+    run(install + ["claude", "--remove"])
+    env["PATH"] = original_path
+    env["HOME"] = tmp
     settings = home / ".claude/settings.json"
     settings.parent.mkdir()
     settings.write_text('{"statusLine":{"command":"custom"}}')

@@ -111,7 +111,16 @@ def spend_line(cap, snapshot=False):
         return None
     amount = f"${remaining:.2f}" if unit == "usd" else f"{remaining:.2f} credits"
     label = "Limit snapshot" if snapshot else "Spend limit"
-    return f"💰 {label}  ·  {remaining / limit:.0%} left ({amount})"
+    return f"💰 {label}  ·  {percent_bar(100 * (remaining / limit))} left ({amount})"
+
+
+def percent_bar(value):
+    percent = max(0, min(100, round(value)))
+    filled = (percent + 5) // 10
+    if 0 < percent < 100:
+        filled = max(1, min(9, filled))
+    cells = "🟥🟧🟧🟨🟨🟨🟩🟩🟩🟩"
+    return f"{cells[:filled]}{'⬜' * (10 - filled)} {percent}%"
 
 
 def report(info, limits, token_rows):
@@ -121,17 +130,17 @@ def report(info, limits, token_rows):
     used = (info.get("last_token_usage") or {}).get("total_tokens")
     if capacity and used is not None:
         left = max(0, min(100, 100 * (1 - used / capacity)))
-        details.append(f"Context {left:.0f}%")
+        details.append(f"Context {percent_bar(left)}")
 
     windows = [limits.get(key) or {} for key in ("primary", "secondary")]
     for window in windows:
         if window.get("window_minutes") == 300 and window.get("used_percent") is not None:
             left = max(0, min(100, 100 - window["used_percent"]))
-            details.append(f"5h {left:.0f}%")
+            details.append(f"5h {percent_bar(left)}")
             break
 
     if details:
-        lines.append("📊 Remaining   " + "  ·  ".join(details))
+        lines.extend(f"📊 {detail} left" for detail in details)
     live = limits.get("individual_limit")
     line = spend_line(live)
     if live is None and not Path(__file__).with_name("budget.json").exists():
@@ -153,7 +162,7 @@ def report(info, limits, token_rows):
     except (ValueError, TypeError, KeyError, OSError, OverflowError):
         return "\n".join(lines)
     percent = max(0, min(100, round(100 * remaining / monthly_cap)))
-    lines.append(f"💰 Monthly snapshot  ·  {percent}% left (≈${remaining:.2f})")
+    lines.append(f"💰 Monthly snapshot  ·  {percent_bar(percent)} left (≈${remaining:.2f})")
     return "\n".join(lines)
 
 

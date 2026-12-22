@@ -78,15 +78,15 @@ echo '{"id":1,"result":{"rateLimits":{"individualLimit":{"limit":"100","used":"3
     msg = invoke(hooks, payload)
     assert msg.splitlines() == [
         "🔹 Turn 1k tok  ·  Session 2k tok",
-        "📊 Remaining   Context 87%",
-        "💰 Monthly snapshot  ·  80% left (≈$80.00)",
+        "📊 Context 🟥🟧🟧🟨🟨🟨🟩🟩🟩⬜ 87% left",
+        "💰 Monthly snapshot  ·  🟥🟧🟧🟨🟨🟨🟩🟩⬜⬜ 80% left (≈$80.00)",
     ], msg
     limits = events[5]["payload"]["rate_limits"]
     limits["primary"] = {"window_minutes": 300, "used_percent": 30}
     limits["individual_limit"] = {"limit": "200", "used": "50", "unit": "usd"}
     transcript.write_text("".join(json.dumps(e) + "\n" for e in events))
     msg = invoke(hooks, payload)
-    assert "5h 70%" in msg and "92%" not in msg and "80% left (≈$80.00)" in msg, msg
+    assert "5h 🟥🟧🟧🟨🟨🟨🟩⬜⬜⬜ 70%" in msg and "92%" not in msg and "80% left (≈$80.00)" in msg, msg
     assert "unavailable" in invoke(hooks, {})
 
     for i in (0, 1, 2):

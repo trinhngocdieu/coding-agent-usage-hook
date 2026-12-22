@@ -1,17 +1,17 @@
 # Turn usage hooks
 
-See token counts and estimated USD costs after each turn in Codex or Claude Code. Both hooks show context used and any five-hour allowance with ten-cell bars. Bars are green at 50% remaining or above, yellow from 20% to 49%, and red below 20%. Monthly budget information appears separately.
+See token counts and estimated USD costs after each turn in Codex or Claude Code. Both hooks show how much context and budget remain. Each bar starts full and drains as you use it. Bars are green at 50% remaining or above, yellow from 20% to 49%, and red below 20%.
 
 ## Codex CLI
 
 ![Codex CLI showing turn and session token counts, 93% context remaining and a 94% monthly budget snapshot](docs/images/codex-cli.png)
 
-The screenshot shows an earlier layout. The context bar shows the percentage used, followed by the current token count and full window size when available. When pricing is available, the hook also shows estimated costs.
+The screenshot shows an earlier layout. Each pair shows the amount left and the total capacity. Context is measured in tokens. Budget is a monthly estimate. When pricing is available, the hook also shows estimated costs.
 
 ```text
 🪙 Turn 8.2k tok (≈$0.061)  ·  Session 42k tok (≈$0.284)
-🪟 Context 🟩🟩🟩⬜⬜⬜⬜⬜⬜⬜ 32% (64k / 200k tok)
-💰 Budget  🟩🟩🟩🟩🟩🟩🟩🟩⬜⬜ 80% left (≈$80.00)
+🪟 Context 🟩🟩🟩🟩🟩🟩⬜⬜⬜⬜ 62% left (159.3k / 258.4k)
+💰 Budget  🟩🟩🟩🟩🟩🟩🟩🟩⬜⬜ 80% left ($80.00 / $100)
 ```
 
 ## Install

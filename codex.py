@@ -111,18 +111,24 @@ def spend_line(cap, snapshot=False):
     unit = cap.get("unit", "credit")
     if unit not in ("usd", "credit"):
         return None
-    amount = f"${remaining:.2f}" if unit == "usd" else f"{remaining:.2f} credits"
+    if unit == "usd":
+        amount = f"${remaining:.2f} / ${format_limit(limit)}"
+    else:
+        amount = f"{remaining:.2f} / {format_limit(limit)} credits"
     suffix = " (snapshot)" if snapshot else ""
     return f"💰 {'Limit':<7} {percent_bar(100 * (remaining / limit))} left ({amount}){suffix}"
 
 
-def percent_bar(value, *, used=False):
-    percent = max(0, min(100, round(value)))
+def format_limit(limit):
+    return f"{limit:.2f}".removesuffix(".00")
+
+
+def percent_bar(value):
+    percent = int(max(0, min(100, value)) + 0.5)
     filled = (percent + 5) // 10
     if 0 < percent < 100:
         filled = max(1, min(9, filled))
-    remaining = 100 - percent if used else percent
-    color = "🟩" if remaining >= 50 else "🟨" if remaining >= 20 else "🟥"
+    color = "🟩" if percent >= 50 else "🟨" if percent >= 20 else "🟥"
     return f"{color * filled}{'⬜' * (10 - filled)} {percent}%"
 
 
@@ -132,8 +138,9 @@ def report(info, limits, token_rows):
     capacity = info.get("model_context_window")
     used = (info.get("last_token_usage") or {}).get("total_tokens")
     if isinstance(capacity, int) and capacity > 0 and isinstance(used, int) and used >= 0:
-        bar = percent_bar(100 * used / capacity, used=True)
-        lines.append(f"🪟 Context {bar} ({tok(used)} / {tok(capacity)} tok)")
+        left = max(0, capacity - used)
+        bar = percent_bar(100 * left / capacity)
+        lines.append(f"🪟 Context {bar} left ({tok(left)} / {tok(capacity)})")
 
     windows = [limits.get(key) or {} for key in ("primary", "secondary")]
     for window in windows:
@@ -164,8 +171,8 @@ def report(info, limits, token_rows):
         remaining = max(0, monthly_cap - spent)
     except (ValueError, TypeError, KeyError, OSError, OverflowError):
         return "\n".join(lines)
-    percent = max(0, min(100, round(100 * remaining / monthly_cap)))
-    lines.append(f"💰 {'Budget':<7} {percent_bar(percent)} left (≈${remaining:.2f})")
+    percent = 100 * (remaining / monthly_cap)
+    lines.append(f"💰 {'Budget':<7} {percent_bar(percent)} left (${remaining:.2f} / ${format_limit(monthly_cap)})")
     return "\n".join(lines)
 
 

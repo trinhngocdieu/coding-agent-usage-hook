@@ -57,17 +57,15 @@ credits_part() {
 bar_style="${USAGE_BAR_STYLE:-emoji}"
 blocks() {
   local p=$1 filled i on="■" off="□" full="" empty="" tint="" dim="" reset=""
-  local remaining=$p
-  [ "$2" = used ] && remaining=$((100 - p))
   filled=$(( (p + 5) / 10 ))
   [ "$p" -gt 0 ] && [ "$filled" -eq 0 ] && filled=1
   [ "$p" -lt 100 ] && [ "$filled" -ge 10 ] && filled=9
 
   if [ "$bar_style" = "emoji" ]; then
     off="⬜"
-    if [ "$remaining" -ge 50 ]; then on="🟩"; elif [ "$remaining" -ge 20 ]; then on="🟨"; else on="🟥"; fi
+    if [ "$p" -ge 50 ]; then on="🟩"; elif [ "$p" -ge 20 ]; then on="🟨"; else on="🟥"; fi
   elif [ "$bar_style" = "color" ]; then
-    if [ "$remaining" -ge 50 ]; then tint=$'\033[32m'; elif [ "$remaining" -ge 20 ]; then tint=$'\033[33m'; else tint=$'\033[31m'; fi
+    if [ "$p" -ge 50 ]; then tint=$'\033[32m'; elif [ "$p" -ge 20 ]; then tint=$'\033[33m'; else tint=$'\033[31m'; fi
     dim=$'\033[2m'; reset=$'\033[0m'
   fi
 
@@ -79,7 +77,7 @@ blocks() {
 }
 
 credits_line() {
-  local spent limit left pct
+  local spent limit left pct cap
   local source
   source="$(jq -r '
     .rate_limits.spend_limit
@@ -90,10 +88,14 @@ credits_line() {
   [ -n "$source" ] || source="$(credits_now)" || return
   IFS=$'\t' read -r spent limit <<<"$source"
   [ -n "$limit" ] || return
-  IFS=$'\t' read -r left pct <<<"$(awk -v s="$spent" -v l="$limit" 'BEGIN {
+  IFS=$'\t' read -r left pct cap <<<"$(awk -v s="$spent" -v l="$limit" 'BEGIN {
     left = l - s; if (left < 0) left = 0
-    printf "%.2f\t%d\n", left, (l > 0) ? left * 100 / l : 0 }')"
-  printf '💰 %-7s %s left (≈$%s)' Budget "$(blocks "$pct")" "$left"
+    if (l <= 0 || s < 0) exit 1
+    cap = sprintf("%.2f", l)
+    sub(/[.]00$/, "", cap)
+    printf "%.2f\t%d\t%s\n", left, int(100 * left / l + 0.5), cap }')"
+  [ -n "$cap" ] || return
+  printf '💰 %-7s %s left ($%s / $%s)' Budget "$(blocks "$pct")" "$left" "$cap"
 }
 
 if [ "$mode" = "credits" ]; then
@@ -113,7 +115,7 @@ sid="${sid//[^A-Za-z0-9_-]/}"
 cache="$cache_dir/$sid.json"
 baseline="$cache_dir/$sid.turn" # session totals at the end of the previous turn
 
-# Prints: ctx_percent  ctx_tokens  capacity  five_left  five_reset  ("-" = unknown)
+# Prints: ctx_percent_left  ctx_tokens_left  capacity  five_left  five_reset  ("-" = unknown)
 extract() {
   jq -r '
     def left(u): if u == null then null else ([0, 100 - u] | max) end;
@@ -123,12 +125,13 @@ extract() {
        .input_tokens + (.cache_creation_input_tokens // 0) + (.cache_read_input_tokens // 0)
      else $c.total_input_tokens end) as $used |
     # Use the full window for both figures, even if auto-compact triggers earlier.
-    (($size | type) == "number" and $size > 0 and ($used | type) == "number" and $used >= 0) as $counts |
+    (if ($size | type) == "number" and $size > 0 and ($used | type) == "number" and $used >= 0
+     then ([0, $size - $used] | max) else null end) as $free |
     [
-      ((if $counts then (100 * $used / $size | round)
-        else $c.used_percentage // left($c.remaining_percentage) end)
-       | if type == "number" then ([0, ., 100] | sort | .[1]) else null end),
-      (if $counts then $used else null end),
+      ((if $free != null then 100 * $free / $size
+        else $c.remaining_percentage // left($c.used_percentage) end)
+       | if type == "number" then ([0, ., 100] | sort | .[1] | round) else null end),
+      $free,
       $size,
       left(.rate_limits.five_hour.used_percentage),
       .rate_limits.five_hour.resets_at
@@ -153,10 +156,10 @@ tok() { # 1234567 -> 1.2M, 45210 -> 45.2k
 }
 
 context_suffix() {
-  if known "$ctx_tokens" && known "$capacity"; then
-    printf '(%s / %s tok)' "$(tok "$ctx_tokens")" "$(tok "$capacity")"
+  if known "$ctx_tokens_left" && known "$capacity"; then
+    printf 'left (%s / %s)' "$(tok "$ctx_tokens_left")" "$(tok "$capacity")"
   else
-    printf 'used'
+    printf 'left'
   fi
 }
 
@@ -200,7 +203,7 @@ if [ "$mode" = "statusline" ]; then
   }' <<<"$input" >"$cache.tmp" && mv "$cache.tmp" "$cache" || exit 0
   # First sighting of this session: remember where the first measured turn starts.
   [ -f "$baseline" ] || stats <<<"$input" >"$baseline"
-  IFS=$'\t' read -r ctx ctx_tokens capacity five _ <<<"$(extract <<<"$input")"
+  IFS=$'\t' read -r ctx ctx_tokens_left capacity five _ <<<"$(extract <<<"$input")"
   parts=()
   known "$ctx" && parts+=("🪟 Context ${ctx}% $(context_suffix)")
   known "$five" && parts+=("⏱️ ${five}% left")
@@ -217,24 +220,13 @@ sleep 0.4
 ctx="-"; five="-"; five_reset="-"
 cost="-"; tin="-"; tout="-"
 if [ -s "$cache" ]; then
-  IFS=$'\t' read -r ctx ctx_tokens capacity five five_reset <<<"$(extract <"$cache")"
+  IFS=$'\t' read -r ctx ctx_tokens_left capacity five five_reset <<<"$(extract <"$cache")"
   IFS=$'\t' read -r cost tin tout <<<"$(stats <"$cache")"
 fi
 
 context=""
 if known "$ctx"; then
-  context="🪟 Context $(blocks "$ctx" used) $(context_suffix)"
-else
-  # No saved numbers yet: estimate context in use from the transcript.
-  tp="$(jq -r '.transcript_path // empty' <<<"$input" 2>/dev/null)"
-  if [ -f "$tp" ]; then
-    used="$(tail -n 300 "$tp" | jq -rs '
-      map(select(.type == "assistant" and .message.usage != null and (.isSidechain != true)))
-      | last | .message.usage
-      | ((.input_tokens // 0) + (.cache_read_input_tokens // 0) + (.cache_creation_input_tokens // 0))
-      | (. / 1000 | floor)' 2>/dev/null)"
-    known "$used" && [ "$used" != "null" ] && context="🪟 Context used ~${used}k tok"
-  fi
+  context="🪟 Context $(blocks "$ctx") $(context_suffix)"
 fi
 parts=()
 if known "$cost" || known "$tin"; then

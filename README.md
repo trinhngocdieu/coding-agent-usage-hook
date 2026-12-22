@@ -2,7 +2,7 @@
 
 See how many tokens you used after each turn in **Claude Code** or **Codex**. The summary also shows how much context you have left, plus estimated costs and budget when available.
 
-[Support](#support) · [Install](#install) · [Budget setup](#budget-setup) · [Update or remove](#maintenance)
+[Install](#install) · [Budget setup](#budget-setup) · [Update or remove](#maintenance)
 
 ## 👀 Example
 
@@ -11,27 +11,6 @@ The summary appears after each turn. Available details depend on your client.
 <a href="docs/images/claude-code-example.png"><img src="docs/images/claude-code-example.png" width="680" alt="Claude Code CLI showing 18.2k tokens used, 95% context left and 28% budget left"></a>
 
 This edited example shows a turn that used **18.2k tokens**, with **95% context** and **28% budget** remaining.
-
-<a id="support"></a>
-## 🧩 Client support
-
-| Client | Turn & session tokens | Context left | Cost | Budget |
-| --- | --- | --- | --- | --- |
-| Claude Code CLI | Status line | Status line | Reported estimate | Gateway or manual |
-| Claude Desktop (Code tab) | Local transcript | Estimated with a known window | Reported or estimated for supported models | Manual when no gateway data |
-| Codex CLI | Local transcript | When capacity is available | Known model rates | Account limit or manual |
-| Codex desktop | Local transcript | When capacity is available | Known model rates | Account limit or manual |
-
-**Claude Desktop** needs a local Code session that runs Stop hooks and provides a readable transcript. Regular Claude chats are outside the scope of this hook. Without usage records you may see only the budget.
-
-<details>
-<summary>How Desktop estimates work</summary>
-
-When Claude’s status line data is unavailable, the hook reads the session transcript locally. It counts input, cached input and output tokens once per assistant request, including tool calls since the last user prompt. Reused context can count toward multiple requests. Context remaining uses only the latest request’s input.
-
-The fallback uses an explicit window size or cost when available. For Claude Fable 5.2 it otherwise assumes a 1M window and estimates standard token costs using [Anthropic pricing](https://platform.claude.com/docs/en/about-claude/pricing), including cache reads and writes. Unknown values are omitted. Estimates can differ from enterprise billing and are not added to the manual spending ledger.
-
-</details>
 
 <a id="install"></a>
 ## 🚀 Install

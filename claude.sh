@@ -113,13 +113,23 @@ sid="${sid//[^A-Za-z0-9_-]/}"
 cache="$cache_dir/$sid.json"
 baseline="$cache_dir/$sid.turn" # session totals at the end of the previous turn
 
-# Prints: ctx_used  five_left  five_reset  ("-" = unknown)
+# Prints: ctx_percent  ctx_tokens  capacity  five_left  five_reset  ("-" = unknown)
 extract() {
   jq -r '
     def left(u): if u == null then null else ([0, 100 - u] | max) end;
+    .context_window as $c |
+    $c.context_window_size as $size |
+    ($c.current_usage | if (.input_tokens | type) == "number" then
+       .input_tokens + (.cache_creation_input_tokens // 0) + (.cache_read_input_tokens // 0)
+     else $c.total_input_tokens end) as $used |
+    # Use the full window for both figures, even if auto-compact triggers earlier.
+    (($size | type) == "number" and $size > 0 and ($used | type) == "number" and $used >= 0) as $counts |
     [
-      ((.context_window.used_percentage // left(.context_window.remaining_percentage))
+      ((if $counts then (100 * $used / $size | round)
+        else $c.used_percentage // left($c.remaining_percentage) end)
        | if type == "number" then ([0, ., 100] | sort | .[1]) else null end),
+      (if $counts then $used else null end),
+      $size,
       left(.rate_limits.five_hour.used_percentage),
       .rate_limits.five_hour.resets_at
     ]
@@ -140,6 +150,14 @@ tok() { # 1234567 -> 1.2M, 45210 -> 45.2k
   awk -v n="$1" 'BEGIN { if (n >= 1000000) printf "%.1fM", n / 1000000;
                          else if (n >= 1000) printf "%.1fk", n / 1000;
                          else printf "%d", n }' | sed 's/\.0\([kM]\)$/\1/'
+}
+
+context_suffix() {
+  if known "$ctx_tokens" && known "$capacity"; then
+    printf '(%s / %s tok)' "$(tok "$ctx_tokens")" "$(tok "$capacity")"
+  else
+    printf 'used'
+  fi
 }
 
 # spend <label> <cost> <tokens in> <tokens out>  ->  "Turn 100.5k tok (≈$0.071)"
@@ -172,15 +190,19 @@ join() { # join <separator> <items...>
 if [ "$mode" = "statusline" ]; then
   jq -c '{
     cost: {total_cost_usd: .cost.total_cost_usd},
-    context_window: (.context_window | {remaining_percentage, used_percentage, total_input_tokens, total_output_tokens}),
+    context_window: (.context_window | {
+      remaining_percentage, used_percentage, total_input_tokens, total_output_tokens,
+      context_window_size,
+      current_usage: (.current_usage | {input_tokens, cache_creation_input_tokens, cache_read_input_tokens})
+    }),
     rate_limits: ((.rate_limits | {five_hour} | map_values({used_percentage, resets_at}))
       + {spend_limit: (.rate_limits.spend_limit | {period, used_usd, limit_usd, resets_at})})
   }' <<<"$input" >"$cache.tmp" && mv "$cache.tmp" "$cache" || exit 0
   # First sighting of this session: remember where the first measured turn starts.
   [ -f "$baseline" ] || stats <<<"$input" >"$baseline"
-  IFS=$'\t' read -r ctx five _ <<<"$(extract <<<"$input")"
+  IFS=$'\t' read -r ctx ctx_tokens capacity five _ <<<"$(extract <<<"$input")"
   parts=()
-  known "$ctx" && parts+=("🪟 Context ${ctx}% used")
+  known "$ctx" && parts+=("🪟 Context ${ctx}% $(context_suffix)")
   known "$five" && parts+=("⏱️ ${five}% left")
   [ "${#parts[@]}" -gt 0 ] && printf '%s\n' "$(join '  ·  ' "${parts[@]}")"
   exit 0
@@ -195,13 +217,13 @@ sleep 0.4
 ctx="-"; five="-"; five_reset="-"
 cost="-"; tin="-"; tout="-"
 if [ -s "$cache" ]; then
-  IFS=$'\t' read -r ctx five five_reset <<<"$(extract <"$cache")"
+  IFS=$'\t' read -r ctx ctx_tokens capacity five five_reset <<<"$(extract <"$cache")"
   IFS=$'\t' read -r cost tin tout <<<"$(stats <"$cache")"
 fi
 
 context=""
 if known "$ctx"; then
-  context="🪟 Context $(blocks "$ctx" used) used"
+  context="🪟 Context $(blocks "$ctx" used) $(context_suffix)"
 else
   # No saved numbers yet: estimate context in use from the transcript.
   tp="$(jq -r '.transcript_path // empty' <<<"$input" 2>/dev/null)"

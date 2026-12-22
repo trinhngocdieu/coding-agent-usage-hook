@@ -81,16 +81,18 @@ def usage(path, target):
     ]
 
 
+def tok(tokens):
+    for divisor, suffix in ((1_000_000, "M"), (1_000, "k")):
+        if tokens >= divisor:
+            return f"{tokens / divisor:.1f}".rstrip("0").rstrip(".") + suffix
+    return str(tokens)
+
+
 def token_row(label, tokens, cost, seen):
     if not seen or tokens < 0:
         return f"{label} —"
-    count = str(tokens)
-    for divisor, suffix in ((1_000_000, "M"), (1_000, "k")):
-        if tokens >= divisor:
-            count = f"{tokens / divisor:.1f}".rstrip("0").rstrip(".") + suffix
-            break
     estimate = "" if cost is None else f" (≈${cost:.3f})"
-    return f"{label} {count} tok{estimate}"
+    return f"{label} {tok(tokens)} tok{estimate}"
 
 
 def spend_line(cap, snapshot=False):
@@ -129,8 +131,9 @@ def report(info, limits, token_rows):
     details = []
     capacity = info.get("model_context_window")
     used = (info.get("last_token_usage") or {}).get("total_tokens")
-    if capacity and used is not None:
-        lines.append(f"🪟 Context {percent_bar(100 * used / capacity, used=True)} used")
+    if isinstance(capacity, int) and capacity > 0 and isinstance(used, int) and used >= 0:
+        bar = percent_bar(100 * used / capacity, used=True)
+        lines.append(f"🪟 Context {bar} ({tok(used)} / {tok(capacity)} tok)")
 
     windows = [limits.get(key) or {} for key in ("primary", "secondary")]
     for window in windows:

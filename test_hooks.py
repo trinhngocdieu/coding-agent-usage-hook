@@ -78,7 +78,7 @@ echo '{"id":1,"result":{"rateLimits":{"individualLimit":{"limit":"100","used":"3
     msg = invoke(hooks, payload)
     assert msg.splitlines() == [
         "🪙 Turn 1k tok  ·  Session 2k tok",
-        "🪟 Context 🟩⬜⬜⬜⬜⬜⬜⬜⬜⬜ 13% used",
+        "🪟 Context 🟩⬜⬜⬜⬜⬜⬜⬜⬜⬜ 13% (13 / 100 tok)",
         "💰 Budget  🟩🟩🟩🟩🟩🟩🟩🟩⬜⬜ 80% left (≈$80.00)",
     ], msg
     limits = events[5]["payload"]["rate_limits"]
@@ -91,7 +91,11 @@ echo '{"id":1,"result":{"rateLimits":{"individualLimit":{"limit":"100","used":"3
         events[5]["payload"]["info"]["last_token_usage"]["total_tokens"] = percent
         transcript.write_text("".join(json.dumps(e) + "\n" for e in events))
         row = invoke(hooks, payload).splitlines()[1]
-        assert row == f"🪟 Context {color * round(percent / 10)}{'⬜' * (10 - round(percent / 10))} {percent}% used", row
+        assert row == f"🪟 Context {color * round(percent / 10)}{'⬜' * (10 - round(percent / 10))} {percent}% ({percent} / 100 tok)", row
+    example = "🪟 Context 🟩🟩🟩⬜⬜⬜⬜⬜⬜⬜ 32% (64k / 200k tok)"
+    events[5]["payload"]["info"].update(model_context_window=200000, last_token_usage={"total_tokens": 64000})
+    transcript.write_text("".join(json.dumps(e) + "\n" for e in events))
+    assert example in invoke(hooks, payload)
     assert "unavailable" in invoke(hooks, {})
 
     for i in (0, 1, 2):
@@ -123,6 +127,17 @@ echo '{"id":1,"result":{"rateLimits":{"individualLimit":{"limit":"100","used":"3
     assert "Budget" not in invoke(settings, data)
     run(["bash", str(home / ".claude/turn-usage/claude.sh"), "credits", "20", "100"])
     assert "$80.00" in invoke(settings, data)
+    # The client percentage can refer to the smaller auto-compact window.
+    window = data["context_window"]
+    window.update(context_window_size=200000, used_percentage=40, current_usage={
+        "input_tokens": 4000, "cache_creation_input_tokens": 10000,
+        "cache_read_input_tokens": 50000, "output_tokens": 999})
+    assert "Context 32% (64k / 200k tok)" in invoke(settings, data, True)
+    assert example in invoke(settings, data)
+    window.update(current_usage=None, total_input_tokens=64000)
+    assert "Context 32% (64k / 200k tok)" in invoke(settings, data, True)
+    window.update(context_window_size=0)
+    assert "Context 40% used" in invoke(settings, data, True)
     run(install + ["--remove"])
     assert read(settings) == existing and read(hooks) == {}
     print("Passed")

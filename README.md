@@ -6,11 +6,11 @@ See token counts and estimated USD costs after each turn in Codex or Claude Code
 
 ![Codex CLI showing turn and session token counts, 93% context remaining and a 94% monthly budget snapshot](docs/images/codex-cli.png)
 
-The screenshot shows an earlier layout. The current context bar fills as you use the window. When pricing is available, the hook also shows estimated costs.
+The screenshot shows an earlier layout. The context bar shows the percentage used, followed by the current token count and full window size when available. When pricing is available, the hook also shows estimated costs.
 
 ```text
 🪙 Turn 8.2k tok (≈$0.061)  ·  Session 42k tok (≈$0.284)
-🪟 Context 🟩🟩⬜⬜⬜⬜⬜⬜⬜⬜ 19% used
+🪟 Context 🟩🟩🟩⬜⬜⬜⬜⬜⬜⬜ 32% (64k / 200k tok)
 💰 Budget  🟩🟩🟩🟩🟩🟩🟩🟩⬜⬜ 80% left (≈$80.00)
 ```
 
@@ -33,7 +33,7 @@ The installer copies scripts into `~/.codex/turn-usage/` and/or `~/.claude/turn-
 ## How to read the numbers
 
 - Codex reads the session transcript locally and subtracts cumulative token counters at turn boundaries. Cost uses the static rates in `codex.py`, including a 30-minute cache write assumption. Codex omits cost when pricing is unknown. Large transcripts can exceed the hook timeout.
-- Claude Code reports context **used** when available and takes differences between status line samples. A delayed refresh can shift usage to the next turn. The first sample sets the baseline.
+- Claude Code context includes cached input. The percentage uses the [full window size](https://code.claude.com/docs/en/statusline#context-window-fields) and may differ from Claude’s auto-compact percentage. Turn estimates use differences between status line samples. A delayed refresh can shift usage to the next turn. The first sample sets the baseline.
 - Neither script makes network requests. Claude stores selected usage fields and baselines in a local cache keyed by session ID. Stop cleans up cache files older than seven days. With monthly tracking enabled, a local ledger records timestamps and cost deltas.
 - Estimates may differ from billing and exclude usage elsewhere. Check the provider's usage screen for actual charges.
 

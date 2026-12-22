@@ -2,6 +2,12 @@
 
 See token counts and estimated USD costs after each turn in Codex or Claude Code. Codex shows remaining context and any five-hour allowance with ten-cell bars. Bars are green at 50% remaining or above, yellow from 20% to 49%, and red below 20%. Monthly budget information appears separately.
 
+## Codex CLI
+
+![Codex CLI showing turn and session token counts, 93% context remaining and a 94% monthly budget snapshot](docs/images/codex-cli.png)
+
+When pricing is available, the hook also shows estimated costs.
+
 ```text
 🔹 Turn 8.2k tok (≈$0.061)  ·  Session 42k tok (≈$0.284)
 📊 Context 🟩🟩🟩🟩🟩🟩🟩🟩⬜⬜ 81% left

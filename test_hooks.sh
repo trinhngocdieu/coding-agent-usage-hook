@@ -74,8 +74,9 @@ jq -n --arg month "$(date +%Y-%m)" '{month:$month,limit:100,spent:20}' > "$folde
 events unknown 13 '{"primary":{"window_minutes":300,"used_percent":30},"individual_limit":{"limit":200,"used":50,"unit":"usd"}}'
 msg=$(invoke "$codex" "$payload")
 contains "$msg" 'Turn 1k tok ‹ Session 2k tok'
-contains "$msg" '87% left (87 / 100) ‹ 💰 Budget 🟥🟧🟧🟨🟨🟨🟩🟩⬜⬜'
-contains "$msg" '5h 🟥🟧🟧🟨🟨🟨🟩⬜⬜⬜ 70%'
+contains "$msg" '87% left (87 / 100)
+💰 Budget  🟥🟧🟧🟨🟨🟨🟩🟩⬜⬜'
+contains "$msg" '5h      🟥🟧🟧🟨🟨🟨🟩⬜⬜⬜ 70%'
 contains "$msg" '75% left ($150.00 / $200)'
 contains "$msg" '80% left ($80.00 / $100)'
 for p in 0 1 19 20 49 50 99 100; do
@@ -207,7 +208,8 @@ jq -nc '
 echo '{' >>"$log"
 msg=$(invoke "$claude" "$desktop")
 contains "$msg" '🪙 Turn 24.2k tok (≈$0.054) ‹ Session 36.3k tok (≈$0.081)'
-contains "$msg" '🪟 Context 🟥🟧🟧🟨🟨🟨🟩🟩🟩⬜ 99% left (988k / 1M) ‹ 💰 Budget 🟥🟧🟧🟨🟨🟨🟩🟩⬜⬜'
+contains "$msg" '🪟 Context 🟥🟧🟧🟨🟨🟨🟩🟩🟩⬜ 99% left (988k / 1M)
+💰 Budget  🟥🟧🟧🟨🟨🟨🟩🟩⬜⬜'
 contains "$msg" '$79.50'
 [[ $msg == 🪙* && $msg == "$(invoke "$claude" "$desktop")" && ! -e $cache/desktop.turn ]] || fail "Desktop baseline"
 echo '{"type":"assistant","message":{"usage":{"input_tokens":12,"output_tokens":1}}}' > "$log"

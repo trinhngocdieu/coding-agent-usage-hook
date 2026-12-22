@@ -100,7 +100,7 @@ credits_line() {
     printf '%s %s %s' "$pct" "$left" "$cap"
     return
   fi
-  printf '💰 %s %s left ($%s / $%s)' Budget "$(blocks "$pct")" "$left" "$cap"
+  printf '💰 %-7s %s left ($%s / $%s)' Budget "$(blocks "$pct")" "$left" "$cap"
 }
 
 if [ "$mode" = "credits" ]; then
@@ -367,12 +367,10 @@ if [ "$mode" = statusline ]; then
 fi
 lines=()
 [ "${#parts[@]}" -gt 0 ] && lines+=("🪙 $(join ' ‹ ' "${parts[@]}")")
-meters=()
-[ -n "$context" ] && meters+=("$context")
+[ -n "$context" ] && lines+=("$context")
 cr="$(credits_line)"
-[ -n "$cr" ] && meters+=("$cr")
-[ "${#meters[@]}" -gt 0 ] && lines+=("$(join ' ‹ ' "${meters[@]}")")
-known "$five" && lines+=("📊 5h $(blocks "$five") left$(reset_at "$five_reset" '%H:%M')")
+[ -n "$cr" ] && lines+=("$cr")
+known "$five" && lines+=("📊 5h      $(blocks "$five") left$(reset_at "$five_reset" '%H:%M')")
 [ "${#lines[@]}" -gt 0 ] || exit 0
 msg="$(join $'\n' "${lines[@]}")"
 

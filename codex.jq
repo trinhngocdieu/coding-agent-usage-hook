@@ -109,12 +109,11 @@ else
   ($budget | objects | select(.month==$month) | {limit,used:.spent,unit:"usd"} | spend("Budget "; ""))
 ] | if $ARGS.named.mode=="footer" then {systemMessage:join("\n")}
 else
-  # Pair context with budget, keeping additional account limits separate.
-  (.[1:] | map(gsub("  +";" "))) as $meters |
+  # Each desktop meter gets its own line, with the budget below context.
   def main_meter: startswith("🪟") or startswith("💰 Budget");
   [ (.[0] | sub("  ·  ";" ‹ ")),
-    ($meters | map(select(main_meter)) | join(" ‹ ")),
-    ($meters | map(select(main_meter|not)) | join(" ‹ "))
-  ] | {systemMessage:(map(select(length>0)) | join("\n"))}
+    (.[1:][] | select(main_meter)),
+    (.[1:][] | select(main_meter|not))
+  ] | {systemMessage:join("\n")}
 end
 end

@@ -4,35 +4,13 @@ See how many tokens you used after each turn in **Claude Code** or **Codex**. Th
 
 [Quick start](#quick-start) · [Budget setup](#budget-setup) · [Update or remove](#maintenance)
 
-## 👀 Examples
+## 👀 Example
 
-Each bar shows **what’s left**. It gets shorter as you work. Select a preview to open the full screenshot.
+**Claude Code CLI**, **Codex desktop**, and **Codex CLI** all show the same usage summary after each turn.
 
-### Claude Code
+<a href="docs/images/claude-code.png"><img src="docs/images/claude-code-summary.png" width="600" alt="Claude Code CLI showing 100% context and 28% budget left"></a>
 
-<a href="docs/images/claude-code.png"><img src="docs/images/claude-code-summary.png" width="600" alt="Claude Code with 100% context and 28% budget left"></a>
-
-🟧 **28% of the budget remains** ($138.58 of $500). The first status line refresh sets the baseline, so the first turn can show zero tokens.
-
-### Codex CLI
-
-<a href="docs/images/codex-cli.png"><img src="docs/images/codex-cli-summary.png" width="600" alt="Codex CLI with 93% context and 14% budget left"></a>
-
-🟥 **14% of the budget remains** ($69.05 of $500), even though there’s still plenty of room in the conversation.
-
-### Codex desktop
-
-<a href="docs/images/codex-desktop.png"><img src="docs/images/codex-desktop-summary.png" width="540" alt="Codex desktop with 93% context and 94% budget left"></a>
-
-🟩 **94% of the budget remains** ($469.05 of $500). The summary appears above the message box.
-
-| Remaining | Bar color |
-| --- | --- |
-| 50–100% | 🟩 Green |
-| 20–49% | 🟧 Orange in these illustrations, 🟨 yellow in the hooks |
-| Below 20% | 🟥 Red |
-
-The screenshots use illustrative values and colors. [Repository names are blurred](docs/images/repo-detail.png).
+The bars show what’s left. In this illustration, the full context window is available and **28% of the budget** remains ($138.58 of $500).
 
 <a id="quick-start"></a>
 ## 🚀 Quick start
@@ -113,7 +91,7 @@ This snapshot stays fixed until you edit it and expires next month. It takes pri
 <details>
 <summary>🛠️ How usage is calculated and stored</summary>
 
-- Claude Code compares status line samples. A delayed refresh can move usage to the next turn. Context includes cached input and uses the [full window size](https://code.claude.com/docs/en/statusline#context-window-fields), so it can differ from the auto-compact percentage. The hook uses gateway estimates directly to avoid counting costs twice.
+- Claude Code compares status line samples. The first sample sets the baseline, so the first turn can show zero tokens. A delayed refresh can move usage to the next turn. Context includes cached input and uses the [full window size](https://code.claude.com/docs/en/statusline#context-window-fields), so it can differ from the auto-compact percentage. The hook uses gateway estimates directly to avoid counting costs twice.
 - Codex compares cumulative token counts in the local transcript at turn boundaries. Large transcripts can exceed the hook timeout. Cost estimates use rates in `codex.py` and assume 30-minute cache writes. Unknown prices are omitted.
 - Both hooks run locally without network requests. Claude caches usage and baselines by session ID. The Stop hook removes cache files older than seven days. Monthly tracking records timestamps and cost changes locally.
 - If Claude’s bars render poorly, set `USAGE_BAR_STYLE=plain` or `USAGE_BAR_STYLE=color` (ANSI) in the client environment.

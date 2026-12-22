@@ -1,6 +1,6 @@
 # Turn usage hooks
 
-See token counts and estimated USD costs after each turn in Codex or Claude Code. Codex shows remaining context and any five-hour allowance with ten-cell bars. Bars are green at 50% remaining or above, yellow from 20% to 49%, and red below 20%. Monthly budget information appears separately.
+See token counts and estimated USD costs after each turn in Codex or Claude Code. Both hooks show remaining context and any five-hour allowance with ten-cell bars. Bars are green at 50% remaining or above, yellow from 20% to 49%, and red below 20%. Monthly budget information appears separately.
 
 ## Codex CLI
 
@@ -33,7 +33,7 @@ The installer copies scripts into `~/.codex/turn-usage/` and/or `~/.claude/turn-
 ## How to read the numbers
 
 - Codex reads the session transcript locally and subtracts cumulative token counters at turn boundaries. Cost uses the static rates in `codex.py`, including a 30-minute cache write assumption. Codex omits cost when pricing is unknown. Large transcripts can exceed the hook timeout.
-- Claude Code reports context **used** and takes differences between status line samples. A delayed refresh can shift usage to the next turn. The first sample sets the baseline.
+- Claude Code reports context **remaining** when available and takes differences between status line samples. A delayed refresh can shift usage to the next turn. The first sample sets the baseline.
 - Neither script makes network requests. Claude stores selected usage fields and baselines in a local cache keyed by session ID. Stop cleans up cache files older than seven days. With monthly tracking enabled, a local ledger records timestamps and cost deltas.
 - Estimates may differ from billing and exclude usage elsewhere. Check the provider's usage screen for actual charges.
 
@@ -53,7 +53,7 @@ If Claude does not report a monthly limit, enter the amount already spent and yo
 bash ~/.claude/turn-usage/claude.sh credits 20 100
 ```
 
-This adds subsequent measured costs and resets at the start of each local calendar month. Repeat to recalibrate. Set `USAGE_BAR_STYLE=plain` or `emoji` in the client's environment if colors render poorly.
+This adds subsequent measured costs and resets at the start of each local calendar month. Repeat to recalibrate. Set `USAGE_BAR_STYLE=plain` or `color` (ANSI) in the client's environment if colors render poorly.
 
 For Codex, save a manual snapshot in `~/.codex/turn-usage/budget.json` with the current month and your own values.
 

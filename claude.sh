@@ -9,9 +9,7 @@
 #   claude.sh credits ...  Set or show the monthly usage-credits estimate (see below).
 #   claude.sh stop         Called by the Stop hook after each turn. Reads the
 #                         saved numbers and shows them as a message:
-#                           line 1  spend: this turn and the whole session
-#                                   left:  context, 5-hour limit
-#                           line 2  monthly usage credits left, as a bar
+#                         turn and session, then context and budget bars.
 #
 # Reads the hook/status-line JSON on stdin. Needs jq.
 
@@ -55,19 +53,13 @@ credits_part() {
     printf "💰 Monthly left ≈$%.2f (%d%%)", left, pct }'
 }
 
-# How the bar is coloured. Green at 50% left or more, yellow from 20%, red below.
-#   color  terminal colour codes on ■ blocks (looks best; needs the hook message to render colour codes)
-#   emoji  🟩 🟨 🟥 squares (coloured everywhere, no colour codes involved)
-#   plain  ■ and □ with no colour
-# If "color" shows stray characters such as "[32m" in the message, switch this to "emoji".
-bar_style="${USAGE_BAR_STYLE:-color}"
-
-# blocks <percent left> -> "■■■□□ 58%"   (5 cells, each worth 20%; any amount above 0 shows at least one)
+# Ten cells, matching the Codex remaining-percentage display.
+bar_style="${USAGE_BAR_STYLE:-emoji}"
 blocks() {
   local p=$1 filled i on="■" off="□" full="" empty="" tint="" dim="" reset=""
-  filled=$(( (p + 10) / 20 ))
+  filled=$(( (p + 5) / 10 ))
   [ "$p" -gt 0 ] && [ "$filled" -eq 0 ] && filled=1
-  [ "$filled" -gt 5 ] && filled=5
+  [ "$p" -lt 100 ] && [ "$filled" -ge 10 ] && filled=9
 
   if [ "$bar_style" = "emoji" ]; then
     off="⬜"
@@ -77,14 +69,13 @@ blocks() {
     dim=$'\033[2m'; reset=$'\033[0m'
   fi
 
-  for i in 1 2 3 4 5; do
+  for i in {1..10}; do
     if [ "$i" -le "$filled" ]; then full+="$on"; else empty+="$off"; fi
   done
   # Filled blocks and the percent take the colour; the empty blocks are dimmed.
   printf '%s%s%s%s%s%s%s %d%%%s' "$tint" "$full" "$reset" "$dim" "$empty" "$reset" "$tint" "$p" "$reset"
 }
 
-# credits_line -> "💰 Monthly left ■■■□□ 58%  ≈$293.39"   (the monthly estimate as a bar, on a line of its own)
 credits_line() {
   local spent limit left pct
   local source
@@ -100,7 +91,7 @@ credits_line() {
   IFS=$'\t' read -r left pct <<<"$(awk -v s="$spent" -v l="$limit" 'BEGIN {
     left = l - s; if (left < 0) left = 0
     printf "%.2f\t%d\n", left, (l > 0) ? left * 100 / l : 0 }')"
-  printf '💰 Monthly left %s  ≈$%s' "$(blocks "$pct")" "$left"
+  printf '💰 Monthly snapshot  ·  %s left (≈$%s)' "$(blocks "$pct")" "$left"
 }
 
 if [ "$mode" = "credits" ]; then
@@ -145,14 +136,14 @@ known() { [ -n "$1" ] && [ "$1" != "-" ]; }
 tok() { # 1234567 -> 1.2M, 45210 -> 45.2k
   awk -v n="$1" 'BEGIN { if (n >= 1000000) printf "%.1fM", n / 1000000;
                          else if (n >= 1000) printf "%.1fk", n / 1000;
-                         else printf "%d", n }'
+                         else printf "%d", n }' | sed 's/\.0\([kM]\)$/\1/'
 }
 
-# spend <label> <cost> <tokens in> <tokens out>  ->  "🔷 Turn 100.5k tok ≈$0.071"
+# spend <label> <cost> <tokens in> <tokens out>  ->  "Turn 100.5k tok (≈$0.071)"
 spend() {
   local out="$1"
   known "$3" && known "$4" && out+=" $(tok "$(( ${3%.*} + ${4%.*} ))") tok"
-  known "$2" && out+=" ≈$(awk -v c="$2" 'BEGIN { printf "$%.3f", c }')"
+  known "$2" && out+=" (≈$(awk -v c="$2" 'BEGIN { printf "$%.3f", c }'))"
   printf '%s' "$out"
 }
 
@@ -186,7 +177,7 @@ if [ "$mode" = "statusline" ]; then
   [ -f "$baseline" ] || stats <<<"$input" >"$baseline"
   IFS=$'\t' read -r ctx five _ <<<"$(extract <<<"$input")"
   parts=()
-  known "$ctx" && parts+=("🪟 $((100 - ctx))% used")
+  known "$ctx" && parts+=("📊 Context ${ctx}% left")
   known "$five" && parts+=("⏱️ ${five}% left")
   [ "${#parts[@]}" -gt 0 ] && printf '%s\n' "$(join '  ·  ' "${parts[@]}")"
   exit 0
@@ -205,10 +196,9 @@ if [ -s "$cache" ]; then
   IFS=$'\t' read -r cost tin tout <<<"$(stats <"$cache")"
 fi
 
-# One line:  💰 Monthly left ≈$469.05 (94%) | 🪟 Context used 10% | 🔷 Turn 100.5k tok ≈$0.071 | 📚 Session 124.3k tok ≈$0.262
-parts=()
+context=""
 if known "$ctx"; then
-  parts+=("🪟 Context used $((100 - ctx))%")
+  context="📊 Context $(blocks "$ctx") left"
 else
   # No saved numbers yet: estimate context in use from the transcript.
   tp="$(jq -r '.transcript_path // empty' <<<"$input" 2>/dev/null)"
@@ -218,34 +208,28 @@ else
       | last | .message.usage
       | ((.input_tokens // 0) + (.cache_read_input_tokens // 0) + (.cache_creation_input_tokens // 0))
       | (. / 1000 | floor)' 2>/dev/null)"
-    known "$used" && [ "$used" != "null" ] && parts+=("🪟 Context used ~${used}k tok")
+    known "$used" && [ "$used" != "null" ] && context="📊 Context used ~${used}k tok"
   fi
 fi
+parts=()
 if known "$cost" || known "$tin"; then
   if [ -s "$baseline" ]; then
     IFS=$'\t' read -r pcost ptin ptout <"$baseline"
     turn_cost="$(minus "$cost" "$pcost")"
-    parts+=("$(spend '🔷 Turn' "$turn_cost" "$(minus "$tin" "$ptin")" "$(minus "$tout" "$ptout")")")
+    parts+=("$(spend 'Turn' "$turn_cost" "$(minus "$tin" "$ptin")" "$(minus "$tout" "$ptout")")")
     [ -s "$credits_conf" ] && known "$turn_cost" && awk -v c="$turn_cost" 'BEGIN { exit !(c > 0) }' &&
       printf '%s\t%s\n' "$(date +%s)" "$turn_cost" >>"$ledger"
   fi
-  parts+=("$(spend '📚 Session' "$cost" "$tin" "$tout")")
+  parts+=("$(spend 'Session' "$cost" "$tin" "$tout")")
   printf '%s\t%s\t%s\n' "$cost" "$tin" "$tout" >"$baseline"
 fi
-# Plan limits (when Claude Code provides them) go last on the first line.
-known "$five" && parts+=("⏱️  5h left ${five}%$(reset_at "$five_reset" '%H:%M')")
-
-# Monthly credits get the next line to themselves, as a bar:
-#   🪟 Context used 10% | 🔷 Turn 100.5k tok ≈$0.071 | 📚 Session 124.3k tok ≈$0.262
-#   💰 Monthly left ■■■□□ 58%  ≈$293.39
+lines=()
+[ "${#parts[@]}" -gt 0 ] && lines+=("🔹 $(join '  ·  ' "${parts[@]}")")
+[ -n "$context" ] && lines+=("$context")
+known "$five" && lines+=("📊 5h $(blocks "$five") left$(reset_at "$five_reset" '%H:%M')")
 cr="$(credits_line)"
-
-[ "${#parts[@]}" -eq 0 ] && [ -z "$cr" ] && exit 0
-msg=""
-[ "${#parts[@]}" -gt 0 ] && msg="$(join ' | ' "${parts[@]}")"
-if [ -n "$cr" ]; then
-  [ -n "$msg" ] && msg+=$'\n'
-  msg+="$cr"
-fi
+[ -n "$cr" ] && lines+=("$cr")
+[ "${#lines[@]}" -gt 0 ] || exit 0
+msg="$(join $'\n' "${lines[@]}")"
 
 jq -cn --arg m "$msg" '{systemMessage: $m}'

@@ -9,7 +9,7 @@ from pathlib import Path
 
 with tempfile.TemporaryDirectory() as tmp:
     home = Path(tmp)
-    env = dict(os.environ, HOME=tmp, USAGE_BAR_STYLE="plain")
+    env = dict(os.environ, HOME=tmp)
 
     def run(command, data=None, success=True):
         result = subprocess.run(command, env=env, input=json.dumps(data), text=True, capture_output=True)
@@ -19,7 +19,7 @@ with tempfile.TemporaryDirectory() as tmp:
     def read(path):
         return json.loads(path.read_text())
 
-    env.pop("NO_COLOR", None)
+    env.pop("USAGE_BAR_STYLE", None)
     install = ["python3", "install.py", "both"]
     settings = home / ".claude/settings.json"
     settings.parent.mkdir()
@@ -98,16 +98,25 @@ echo '{"id":1,"result":{"rateLimits":{"individualLimit":{"limit":"100","used":"3
         data = {"session_id": "demo", "private": "omit", "cost": {"total_cost_usd": i/10},
                 "context_window": {"total_input_tokens": i*100, "total_output_tokens": i*10,
                                    "used_percentage": 25}}
-        assert "25% used" in invoke(settings, data, True)
+        assert "Context 75% left" in invoke(settings, data, True)
         if i:
             msg = invoke(settings, {"session_id": "demo"})
-            assert "Turn 110 tok ≈$0.100" in msg, msg
+            assert "Turn 110 tok (≈$0.100)" in msg, msg
     assert "Session 220 tok" in msg
     assert "omit" not in (home / ".claude/turn-usage/cache/demo.json").read_text()
     data["rate_limits"] = {"seven_day": {"used_percentage":8}, "spend_limit": {"period":"monthly", "used_usd":25, "limit_usd":100}}
     assert "92%" not in invoke(settings, data, True)
     monthly = invoke(settings, data)
-    assert "$75.00" in monthly and "92%" not in monthly, monthly
+    assert monthly.splitlines() == [
+        "🔹 Turn 0 tok (≈$0.000)  ·  Session 220 tok (≈$0.200)",
+        "📊 Context 🟩🟩🟩🟩🟩🟩🟩🟩⬜⬜ 75% left",
+        "💰 Monthly snapshot  ·  🟩🟩🟩🟩🟩🟩🟩🟩⬜⬜ 75% left (≈$75.00)",
+    ], monthly
+    data["context_window"]["used_percentage"] = 85
+    data["rate_limits"]["spend_limit"]["used_usd"] = 73
+    invoke(settings, data, True)
+    low = invoke(settings, data)
+    assert "🟥🟥⬜⬜⬜⬜⬜⬜⬜⬜ 15%" in low and "🟨🟨🟨⬜⬜⬜⬜⬜⬜⬜ 27%" in low, low
     data["rate_limits"]["spend_limit"]["period"] = "weekly"
     invoke(settings, data, True)
     assert "Monthly" not in invoke(settings, data)

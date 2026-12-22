@@ -98,10 +98,10 @@ for i in 0 1 2; do
   if ((i>0)); then
     [[ -z $(sh -c "$claude" <<<"$data") ]] || fail "Duplicate CLI notice"
     [[ $(sh -c "$status" <<<"$data") == "$msg" ]] || fail "Turn lost on refresh"
-    contains "$msg" 'Turn  110 tok (≈$0.100)'
+    contains "$msg" '🪙 Turn 110 tok (≈$0.100)'
   fi
 done
-contains "$msg" "Session  220 tok"
+contains "$msg" "Session 220 tok"
 cache="$HOME/.claude/turn-usage/cache"
 if grep -q omit "$cache/demo.json"; then fail "Private field cached"; fi
 sample() {
@@ -113,12 +113,16 @@ sample() {
 sample '.rate_limits.spend_limit={period:"monthly",used_usd:25,limit_usd:100}'
 contains "$msg" '75% left ($75.00 / $100)'
 sample '.context_window.used_percentage=85 | .rate_limits.spend_limit.used_usd=73'
-contains "$msg" '━━┄┄┄┄┄┄┄┄ 15%'
-contains "$msg" '━━━┄┄┄┄┄┄┄ 27%'
+contains "$msg" '🪟 Context ■■□□□□□□□□ 15%'
+contains "$msg" '💰 Budget ■■■□□□□□□□ 27%'
 [[ $msg != *$'\n'* ]] || fail "Wide terminal wrapped"
 colored=$(TERM=xterm-256color NO_COLOR= USAGE_BAR_STYLE=color sh -c "$status" <<<"$data")
-contains "$colored" $'\033[1;30;41m Context '
-contains "$colored" $'\033[1;30;43m Budget '
+contains "$colored" $'\033[38;5;196m■'
+contains "$colored" $'\033[31m15%'
+contains "$colored" $'\033[33m27%'
+contains "$msg" ' ‹ Session'
+[[ $msg != *$'\033'* ]] || fail "Plain mode contains ANSI colors"
+[[ $(sed $'s/\033\\[[0-9;]*m//g' <<<"$colored") == "$msg" ]] || fail "Color changed the layout"
 for width in 40 60 80 100 120 155 210; do
   result=$(COLUMNS=$width sh -c "$status" <<<"$data")
   contains "$result" '15% left'
@@ -126,7 +130,7 @@ for width in 40 60 80 100 120 155 210; do
   contains "$result" '$27.00'
   contains "$result" '110'
   contains "$result" '220'
-  jq -Rse --argjson width "$width" 'split("\n") | all(.[]; length <= ($width-4))' <<<"$result" >/dev/null ||
+  jq -Rse --argjson width "$width" 'split("\n") | all(.[]; gsub("[🪙🪟💰📊]";"xx") | length <= ($width-4))' <<<"$result" >/dev/null ||
     fail "Overflow at $width: $result"
 done
 sample '.rate_limits.spend_limit.period="weekly"'

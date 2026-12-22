@@ -207,9 +207,15 @@ render_status() {
   # All separators and bar cells are single-column, including in plain mode.
   LC_ALL=C awk -v width="$width" -v style="$style" -v ctx="$ctx" -v detail="$suffix" \
     -v five="$five" -v reset="$reset" -v budget="$1" '
-    function add(name, text, percent, color) {
+    function add(name, text, percent) {
       label[++n]=name; value[n]=text; pct[n]=percent
-      hue[n]=color ? color : (percent>=50 ? 2 : percent>=20 ? 3 : 1)
+      icon[n]=(name=="Session" && n==1 ? "🪙" : icons[name])
+      hue[n]=(percent>=50 ? 32 : percent>=20 ? 33 : 31)
+    }
+    function meter_cell(index0, size, filled,   shade) {
+      if (index0>=filled) return paint("2","□")
+      shade=palette[1+int(10*index0/size)]
+      return paint(gradient ? "38;5;" shade : (index0/size<0.2 ? 31 : index0/size<0.5 ? 33 : 32),"■")
     }
     function cells(text) {
       gsub(/≈|→/, "x", text)
@@ -228,13 +234,13 @@ render_status() {
           count=int((pct[i]*size+50)/100)
           if (pct[i]>0 && count==0) count=1
           if (pct[i]<100 && count==size) count--
-          for (j=0; j<size; j++) bar=bar (j<count ? "━" : "┄")
+          for (j=0; j<size; j++) bar=bar meter_cell(j,size,count)
           if (text!="" && name!="5h") text=compact ? " " text : " (" text ")"
           text=pct[i] "% left" text
         }
-        chip[i]=compact ? name : " " name " "
+        chip[i]=(icon[i]!="" ? icon[i] " " : "") name
         body[i]=text; meter[i]=bar
-        span[i]=length(chip[i])+1+cells(text)+(size && bar!="" ? size+1 : 0)
+        span[i]=length(name)+(icon[i]!="" ? 3 : 0)+1+cells(text)+(size && bar!="" ? size+1 : 0)
         total+=span[i]+(i>1 ? 3 : 0)
       }
     }
@@ -244,16 +250,22 @@ render_status() {
     function draw(   i, used, item) {
       for (i=1; i<=n; i++) {
         if (used && (i==break_at || used+3+span[i]>width)) {printf "\n"; used=0}
-        if (used) {printf "%s", paint("2"," │ "); used+=3}
-        item=paint("1;30;4" hue[i],chip[i]) " "
-        if (meter[i]!="") item=item paint("3" hue[i],meter[i]) " "
+        if (used) {printf "%s", paint("2"," ‹ "); used+=3}
+        item=chip[i] " "
+        if (meter[i]!="") item=item meter[i] " "
+        if (pct[i]!="-") sub(/^[0-9]+%/, paint(hue[i],pct[i] "%"),body[i])
         printf "%s%s", item, body[i]
         used+=span[i]
       }
       if (n) printf "\n"
     }
-    BEGIN {width-=4; esc=sprintf("%c[",27)}
-    NF {name=$1; sub(/^[^ ]+ /,""); add(name,$0,"-",name=="Turn" ? 6 : 5)}
+    BEGIN {
+      width-=4; esc=sprintf("%c[",27)
+      icons["Turn"]="🪙"; icons["Context"]="🪟"; icons["Budget"]="💰"; icons["5h"]="📊"
+      gradient=(ENVIRON["TERM"] ~ /256color/ || ENVIRON["COLORTERM"] ~ /truecolor|24bit/)
+      split("196 202 208 214 220 226 190 154 118 82",palette," ")
+    }
+    NF {name=$1; sub(/^[^ ]+ /,""); add(name,$0,"-")}
     END {
       tokens=n
       if (ctx!="-") add("Context",detail,ctx)

@@ -39,7 +39,7 @@ The installer registers a status line for Claude Code CLI. To switch, save your 
 
 The installer adds a local MCP provider named `turn-usage` to `~/.codex/config.toml`. Restart Codex CLI to load it. If you already selected a custom provider, your selection is preserved. Use `/statusline` to manage the footer. The provider reads the displayed thread’s usage snapshot and checks its local transcript for the latest turn. The shared Stop hook stays silent while the footer is active and resumes after ten seconds without a refresh.
 
-On the first Codex install, the installer checks account limits through `codex app-server`. This can contact the provider and take up to eight seconds. Add `--offline` to skip both the account check and automatic package installation. Both `--offline` and `--remove` require an existing `jq` on your `PATH` or the private copy installed on macOS.
+On the first Codex install, the installer checks account limits through `codex app-server`. This can contact the provider and take up to eight seconds. Add `--offline` to skip the account check and automatic package installation. This also disables background budget refresh until you run the installer again without `--offline`. Both `--offline` and `--remove` require an existing `jq` on your `PATH` or the private copy installed on macOS.
 
 </details>
 
@@ -61,9 +61,11 @@ Estimates can miss usage elsewhere. Check your provider’s dashboard for actual
 Start with the default install. If the hook can’t find a limit, it skips the budget line. You can still track tokens and context.
 
 - **Claude Code** checks the [status line](https://code.claude.com/docs/en/statusline#spend-limit-fields) for a monthly gateway limit. USD amounts require Claude Code and gateway v2.1.284 or later and can take a few minutes to appear. Gateway limits can differ from account credits.
-- **Codex** checks the transcript for individual limits each turn. The meter shows the remaining balance, rounded for display. A trailing `*` marks a cached install value. If both a live limit and a manual budget exist, the second meter is labeled **Manual**.
+- **Codex** checks the transcript for individual limits each turn. The meter shows the remaining balance, rounded for display. A trailing `*` marks a cached provider balance. If both a live limit and a manual budget exist, the second meter is labeled **Manual**.
 
-Codex shows USD when available. For credit-based accounts, the default is compact credits. To see estimated dollars, divide your account’s dollar cap by its credit cap and save that rate in `~/.codex/turn-usage/usd-per-credit`. For example, **only if** $500 buys 12,500 credits, run `echo 0.04 > ~/.codex/turn-usage/usd-per-credit` and restart Codex. The CLI shows estimated dollars to the cent, such as `78% left ($391.53 / $500)`. Desktop rounds the estimate to `78% ≈$392/$500`. Remove the file when switching accounts.
+Codex shows USD when available. When the cached Codex balance in `~/.codex/turn-usage/detected.json` expires, the next footer update or completed turn starts a background check through `codex app-server`. The new balance appears on a subsequent update. If the check fails, the expired value stays hidden and the hook retries on use in the next 15-minute window. Manual budgets and offline installs skip this check. Delete the cache when switching accounts.
+
+For credit-based accounts, the default is compact credits. To see estimated dollars, divide your account’s dollar cap by its credit cap and save that rate in `~/.codex/turn-usage/usd-per-credit`. For example, **only if** $500 buys 12,500 credits, run `echo 0.04 > ~/.codex/turn-usage/usd-per-credit` and restart Codex. The CLI shows estimated dollars to the cent, such as `78% left ($391.53 / $500)`. Desktop rounds the estimate to `78% ≈$392/$500`. Remove the file when switching accounts.
 
 <details>
 <summary>Set a budget manually</summary>
@@ -82,7 +84,7 @@ The hook adds subsequent costs measured by the CLI status line and resets at the
 {"month":"2026-12","spent":20,"limit":100}
 ```
 
-This snapshot stays fixed until you edit it and expires next month. It takes priority over the install snapshot in `~/.codex/turn-usage/detected.json`. That file stores only figures, units and reset time. It expires at reset. Delete it when switching accounts.
+The manual limit repeats each calendar month in your local time zone. The hook counts `spent` only for the specified month. In later months it shows 100% remaining until you update `month` and `spent`. This is a manual estimate. It does not track new spending or rewrite your file. A live provider limit still appears first. Remove `budget.json` to use the cached provider balance again.
 
 </details>
 
@@ -92,7 +94,7 @@ This snapshot stays fixed until you edit it and expires next month. It takes pri
 - Claude Code CLI compares status line samples. The first sample sets the baseline, so the first turn can show zero tokens. A delayed refresh can move usage to the next turn. Context includes cached input and uses the [full window size](https://code.claude.com/docs/en/statusline#context-window-fields), so it can differ from the auto-compact percentage. The hook uses gateway estimates directly to avoid counting costs twice.
 - Claude Desktop can use local transcript records when the status line is unavailable. The hook counts repeated blocks from one request once and estimates context and cost when it has enough information. Transcript estimates do not change the manual budget ledger.
 - Codex compares cumulative token counts in the local transcript at turn boundaries. Large transcripts can exceed the hook timeout. Cost estimates use rates in `codex.jq` and assume 30-minute cache writes. Unknown prices are omitted.
-- Both hooks run locally without network requests. Claude caches usage and baselines by session ID. The Stop hook removes cache files older than seven days. Monthly tracking records timestamps and cost changes locally.
+- Codex can contact the provider to refresh an expired balance. Claude reads local data only. Claude caches usage and baselines by session ID. The Stop hook removes cache files older than seven days. Monthly tracking records timestamps and cost changes locally.
 - For a monochrome Claude CLI status line, set `NO_COLOR=1` or `USAGE_BAR_STYLE=plain`. For Desktop, set `USAGE_BAR_STYLE=plain` or `USAGE_BAR_STYLE=color` (ANSI) in the client environment.
 
 </details>

@@ -103,14 +103,16 @@ if $ARGS.named.mode=="cache" then
   usage | {turn,session,info:{model_context_window:.info.model_context_window,last_token_usage:{total_tokens:.info.last_token_usage.total_tokens}},
     limits:{primary:.limits.primary,secondary:.limits.secondary,individual_limit:.limits.individual_limit}}
 else
-(if $ARGS.named.mode=="footer" then footer_usage else usage end) | .limits.individual_limit as $live | [
+(if $ARGS.named.mode=="footer" then footer_usage else usage end) |
+((.limits.individual_limit | spend("Budget"; "")) // null) as $live | [
   "🪙 " + (.turn|row("Turn")) + "  ·  " + (.session|row("Session")),
   (.info|context),
   (first(.limits.primary,.limits.secondary | objects | select(.window_minutes==300) | .used_percent | numbers)
     | "📊 5h      \(100-.|bar) left"),
-  (if .limits.individual_limit != null then .limits.individual_limit | spend("Budget"; "")
-   else $snapshot | spend("Budget"; "*") end),
-  ($budget | objects | select(.month==$month) | {limit,used:.spent,unit:"usd"} | spend(if $live then "Manual" else "Budget" end; ""))
+  ($live // ($snapshot | spend("Budget"; "*"))),
+  ($budget | objects | select(.month | strings | test("^[0-9]{4}-(0[1-9]|1[0-2])$")) |
+   select(.month <= $month) | {limit,used:(if .month == $month then .spent else 0 end),unit:"usd"} |
+   spend(if $live then "Manual" else "Budget" end; ""))
 ] | if $ARGS.named.mode=="footer" then {systemMessage:join("\n")}
 else
   # Each desktop meter gets its own line, with the budget below context.

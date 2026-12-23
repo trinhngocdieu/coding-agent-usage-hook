@@ -56,6 +56,7 @@ ln -s "$real_jq" "$PATH/jq"
 MOCK
 cat > "$PATH/codex" <<'MOCK'
 #!/bin/sh
+echo call >> "$HOME/account-calls"
 read -r init
 echo '{"id":0,"result":{}}'
 read -r ready
@@ -106,7 +107,25 @@ echo invalid > "$folder/usd-per-credit"
 contains "$(invoke "$codex" "$payload")" '78% 9.8k/12.5k cr*'
 rm "$folder/usd-per-credit"
 echo '{"limit":100,"used":30,"resetsAt":1}' >"$folder/detected.json"
+bash install.sh codex --offline
+[[ ! -e $folder/refresh-enabled ]] || fail "Offline refresh enabled"
 [[ $(invoke "$codex" "$payload") != *Budget* ]] || fail "Expired limit"
+bash install.sh codex
+: > "$HOME/account-calls"
+[[ $(invoke "$codex" "$payload") != *Budget* ]] || fail "Expired limit during refresh"
+for ((i=0; i<100; i++)); do
+  if jq -e '.resetsAt==4102444800' "$folder/detected.json" >/dev/null; then break; fi
+  sleep 0.1
+done
+events unknown 13 '{"individual_limit":{"limit":99,"used":10,"resets_at":1}}'
+contains "$(invoke "$codex" "$payload")" '70% $70/$100*'
+[[ $(cat "$HOME/account-calls") == call ]] || fail "Expected one refresh"
+echo '{"month":"2000-12","limit":123,"spent":100}' > "$folder/budget.json"
+contains "$(invoke "$codex" "$payload")" '100% $123/$123'
+jq -e '.spent==100' "$folder/budget.json" >/dev/null || fail "Changed manual file"
+echo '{"month":"2999-01","limit":123,"spent":100}' > "$folder/budget.json"
+[[ $(invoke "$codex" "$payload") != *Budget* ]] || fail "Future manual limit"
+rm "$folder/budget.json"
 events unknown 13 '{"individual_limit":{"limit":"200","used":"50"}}'
 contains "$(invoke "$codex" "$payload")" '75% 150/200 cr'
 jq -n --arg month "$(date +%Y-%m)" '{month:$month,limit:100,spent:20}' > "$folder/budget.json"
@@ -167,6 +186,10 @@ contains "$(invoke "$codex" "$payload")" "Session 2k"
 echo 1000000000 > "$folder/footer-beta"
 (
   mv "$folder/budget.json" "$folder/manual-backup"
+  echo '{"month":"2000-12","limit":123,"spent":100}' > "$folder/budget.json"
+  read_footer gamma 3000 | bash "$folder/codex-footer.sh" |
+    jq -e '.result.contents[0].text | fromjson | .children[-1].children[-1]==" left ($123.00 / $123)"' >/dev/null
+  rm "$folder/budget.json"
   echo '{"limit":12500,"used":773.75,"unit":"credit","resetsAt":4102444800}' > "$folder/detected.json"
   echo 0.04 > "$folder/usd-per-credit"
   read_footer gamma 3000 | bash "$folder/codex-footer.sh" |

@@ -1,11 +1,12 @@
 #!/usr/bin/env bash
-# Local stdio MCP provider. No network requests or changes to the transcript.
+# Local stdio MCP provider. Budget refresh runs separately from rendering.
 set -u
 umask 077
 if [[ -x $HOME/.local/share/coding-agent-usage-hook/bin/jq ]]; then
   export PATH="$PATH:$HOME/.local/share/coding-agent-usage-hook/bin"
 fi
 root=$(cd "$(dirname "$0")" && pwd)
+. "$root/codex-budget.sh"
 if [[ -r $root/usd-per-credit ]]; then
   export CODEX_USD_PER_CREDIT="$(<"$root/usd-per-credit")"
 fi
@@ -39,12 +40,7 @@ while IFS= read -r request; do
     | .params._meta["com.openai/codex-statusline-state"].thread.id | strings' <<<"$request" 2>/dev/null) || thread=''
   if [[ $thread =~ ^[a-zA-Z0-9_-]{1,100}$ ]]; then
     load_turn "$thread"
-    budget=null snapshot=null
-    if [[ -f $root/budget.json ]]; then
-      budget=$(jq -ce 'objects' "$root/budget.json") || budget=null
-    elif [[ -f $root/detected.json ]]; then
-      snapshot=$(jq -ce 'objects' "$root/detected.json") || snapshot=null
-    fi
+    load_budget
     summary=$(jq -c --arg target '' --arg mode footer --arg month "$(date +%Y-%m)" \
       --argjson budget "$budget" --argjson snapshot "$snapshot" --argjson saved "$saved" \
       -f "$root/codex.jq" <<<"$request") || summary=null

@@ -4,6 +4,7 @@ if [[ -x $HOME/.local/share/coding-agent-usage-hook/bin/jq ]]; then
   export PATH="$PATH:$HOME/.local/share/coding-agent-usage-hook/bin"
 fi
 root=$(dirname "$0")
+. "$root/codex-budget.sh"
 if [[ -r $root/usd-per-credit ]]; then
   export CODEX_USD_PER_CREDIT="$(<"$root/usd-per-credit")"
 fi
@@ -22,11 +23,7 @@ report() {
   fi
   [[ -f $path && -r $path ]] || return 1
   target=$(jq -r '.turn_id // ""' <<<"$hook") || return 1
-  if [[ -e $root/budget.json ]]; then
-    budget=$(jq -ce 'objects' "$root/budget.json") || budget=null
-  elif [[ -f $root/detected.json ]]; then
-    snapshot=$(jq -ce 'objects' "$root/detected.json") || snapshot=null
-  fi
+  load_budget
   # Skip message bodies and tool output before parsing JSONL.
   LC_ALL=C grep -aE '"(task_started|turn_context|token_count)"' <"$path" |
     jq -Rnec --arg target "$target" --arg month "$(date +%Y-%m)" \

@@ -2,6 +2,9 @@
 # Local stdio MCP provider. No network requests or changes to the transcript.
 set -u
 umask 077
+if [[ -x $HOME/.local/share/coding-agent-usage-hook/bin/jq ]]; then
+  export PATH="$PATH:$HOME/.local/share/coding-agent-usage-hook/bin"
+fi
 root=$(cd "$(dirname "$0")" && pwd)
 if [[ -r $root/usd-per-credit ]]; then
   export CODEX_USD_PER_CREDIT="$(<"$root/usd-per-credit")"

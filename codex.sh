@@ -1,5 +1,8 @@
 #!/usr/bin/env bash
 set -eu
+if [[ -x $HOME/.local/share/coding-agent-usage-hook/bin/jq ]]; then
+  export PATH="$PATH:$HOME/.local/share/coding-agent-usage-hook/bin"
+fi
 root=$(dirname "$0")
 if [[ -r $root/usd-per-credit ]]; then
   export CODEX_USD_PER_CREDIT="$(<"$root/usd-per-credit")"

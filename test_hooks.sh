@@ -17,6 +17,38 @@ fail() { echo "FAIL: $*" >&2; exit 1; }
 contains() { [[ $1 == *"$2"* ]] || fail "Expected $2 in $1"; }
 reject() { if bash install.sh "$@" >/dev/null 2>&1; then fail "Unexpected success: $*"; fi; }
 
+# Simulate a Mac without Homebrew or jq, without making network requests.
+(
+  export HOME="$tmp/mac home"
+  private="$HOME/.local/share/coding-agent-usage-hook/bin/jq"
+  cat > "$PATH/uname" <<'MOCK'
+#!/bin/sh
+case "$1" in -s) echo Darwin ;; -m) echo arm64 ;; esac
+MOCK
+  cat > "$PATH/curl" <<'MOCK'
+#!/bin/sh
+while [ "$#" -gt 0 ] && [ "$1" != -o ]; do shift; done
+[ "$3" = https://github.com/jqlang/jq/releases/download/jq-1.8.2/jq-macos-arm64 ] || exit 1
+cp "$real_jq" "$2"
+MOCK
+  cat > "$PATH/shasum" <<'MOCK'
+#!/bin/sh
+cat >/dev/null
+echo "${digest:-invalid}  -"
+MOCK
+  chmod +x "$PATH/uname" "$PATH/curl" "$PATH/shasum"
+  reject
+  [[ ! -e $private && ! -e $HOME/.claude/settings.json ]] || fail "Accepted bad checksum"
+  export digest=2d75340ba57a4b4b4c8708a21c2dc8e958a48aaa8bba13b27f77f6e4c0eca07e
+  reject --offline
+  reject --remove
+  bash install.sh
+  [[ -x $private ]] || fail "Missing private jq"
+  rm "$PATH/uname" "$PATH/curl" "$PATH/shasum"
+  bash install.sh --offline
+  bash install.sh --remove
+)
+
 cat > "$PATH/brew" <<'MOCK'
 #!/bin/sh
 [ "$*" = "install jq" ] || exit 1

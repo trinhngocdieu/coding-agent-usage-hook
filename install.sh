@@ -17,9 +17,32 @@ for option in "$@"; do
   esac
 done
 
+jq_dir="$HOME/.local/share/coding-agent-usage-hook/bin"
+install_macos_jq() (
+  local arch digest tmp actual
+  case "$(uname -m)" in
+    arm64) arch=arm64; digest=2d75340ba57a4b4b4c8708a21c2dc8e958a48aaa8bba13b27f77f6e4c0eca07e ;;
+    x86_64) arch=amd64; digest=e94b266e3c26690550006abe63152b782280f4e14374accdf04cbde844f00bc0 ;;
+    *) die "Unsupported Mac architecture. Install jq manually and retry." ;;
+  esac
+  mkdir -p "$jq_dir"
+  tmp=$(mktemp "$jq_dir/.jq.XXXXXX")
+  trap 'rm -f "$tmp"' EXIT
+  echo "Downloading jq 1.8.2 for macOS ($arch) to $jq_dir"
+  curl -fsSL --proto '=https' --max-time 120 -o "$tmp" \
+    "https://github.com/jqlang/jq/releases/download/jq-1.8.2/jq-macos-$arch" ||
+    die "Download failed. Install jq manually and retry."
+  actual=$(shasum -a 256 <"$tmp")
+  [[ ${actual%% *} == "$digest" ]] || die "jq checksum mismatch. Download discarded."
+  chmod 700 "$tmp"
+  "$tmp" --version >/dev/null || die "Cannot run downloaded jq. Install jq manually and retry."
+  mv -f "$tmp" "$jq_dir/jq"
+)
+
 ensure_jq() {
+  if [[ -x $jq_dir/jq ]]; then export PATH="$PATH:$jq_dir"; fi
   command -v jq >/dev/null && return
-  if $offline || $remove; then die "This operation requires jq on PATH."; fi
+  if $offline || $remove; then die "This operation requires an existing jq installation."; fi
   local manager
   for manager in apt-get dnf yum pacman apk zypper brew; do
     command -v "$manager" >/dev/null || continue
@@ -39,7 +62,12 @@ ensure_jq() {
     command -v jq >/dev/null || die "Make sure jq is on PATH and retry."
     return
   done
-  die "Install jq or a supported package manager (Homebrew on macOS) and retry."
+  if [[ $(uname -s) == Darwin ]]; then
+    install_macos_jq
+    export PATH="$PATH:$jq_dir"
+    return
+  fi
+  die "Install jq or a supported package manager and retry."
 }
 
 # Use two private pipes for the initialize/initialized handshake on Bash 3.2.

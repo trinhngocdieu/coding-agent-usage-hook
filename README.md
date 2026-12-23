@@ -25,7 +25,10 @@ bash install.sh
 
 Restart your client, approve the hook if prompted and send a short message to see the summary.
 
-**Requirements** — macOS or Linux with Git, Bash, and either `jq` or a supported package manager to install it automatically.
+**Requirements** — macOS or Linux with Git and Bash. The installer uses `jq` if available.
+
+- **macOS** — If `jq` is missing, the installer uses Homebrew when available. Without Homebrew, it downloads the official [jq 1.8.2 release](https://github.com/jqlang/jq/releases/tag/jq-1.8.2) for Apple Silicon or Intel, verifies its SHA-256 checksum and saves it in `~/.local/share/coding-agent-usage-hook/bin/`. Both clients share this copy. No administrator access or shell configuration changes are needed.
+- **Linux** — Install `jq` first or let the installer use apt-get, dnf, yum, pacman, apk, zypper or brew.
 
 <details>
 <summary>⚙️ Setup notes and backups</summary>
@@ -36,7 +39,7 @@ The installer registers a status line for Claude Code CLI. To switch, save your 
 
 The installer adds a local MCP provider named `turn-usage` to `~/.codex/config.toml`. Restart Codex CLI to load it. If you already selected a custom provider, your selection is preserved. Use `/statusline` to manage the footer. The provider reads the displayed thread’s usage snapshot and checks its local transcript for the latest turn. The shared Stop hook stays silent while the footer is active and resumes after ten seconds without a refresh.
 
-On the first Codex install, the installer checks account limits through `codex app-server`. This can contact the provider and take up to eight seconds. Add `--offline` to skip both the account check and automatic package installation. Both clients then require `jq` on your `PATH`.
+On the first Codex install, the installer checks account limits through `codex app-server`. This can contact the provider and take up to eight seconds. Add `--offline` to skip both the account check and automatic package installation. Both `--offline` and `--remove` require an existing `jq` on your `PATH` or the private copy installed on macOS.
 
 </details>
 
@@ -105,4 +108,4 @@ Run these commands from the cloned folder.
 | Remove unchanged hook entries | `bash install.sh --remove` |
 | Test with synthetic data in a temporary home | `bash test_hooks.sh` |
 
-Restart your client after updating or removing hooks. Removal also deletes the unchanged Codex footer configuration block. Removal leaves scripts and local data in the two `turn-usage` directories. Delete them if you no longer need the data and restore any previous custom status line from your backup.
+Restart your client after updating or removing hooks. Removal also deletes the unchanged Codex footer configuration block. Removal keeps the private macOS copy of `jq` and leaves scripts and local data in the two `turn-usage` directories. Delete them if you no longer need the data and restore any previous custom status line from your backup.

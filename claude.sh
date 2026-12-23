@@ -8,6 +8,9 @@
 # Reads the hook/status-line JSON on stdin. Needs jq.
 
 umask 077
+if [[ -x $HOME/.local/share/coding-agent-usage-hook/bin/jq ]]; then
+  export PATH="$PATH:$HOME/.local/share/coding-agent-usage-hook/bin"
+fi
 export LC_NUMERIC=C
 mode="${1:-stop}"
 cache_dir="$HOME/.claude/turn-usage/cache"
